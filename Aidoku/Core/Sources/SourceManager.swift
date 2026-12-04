@@ -576,6 +576,8 @@ extension SourceManager {
         await publishSourceState()
         notifySourcesLoaded(keys: [result.key])
 
+        SourceSyncManager.shared.recordSource(key: result.key, installed: true) // LOCAL PATCH: source sync
+
         return result
     }
 
@@ -725,6 +727,8 @@ extension SourceManager {
             return data
         }
         guard let data else { return }
+
+        SourceSyncManager.shared.recordSource(key: sourceKey, installed: false) // LOCAL PATCH: source sync
 
         if let path = data.path {
             let url = FileManager.default.applicationSupportDirectory.appendingPathComponent(path)
@@ -880,6 +884,8 @@ extension SourceManager {
             sourceListStates[url] = .unavailable
         }
 
+        SourceSyncManager.shared.recordSourceList(url: url, added: true) // LOCAL PATCH: source sync
+
         NotificationCenter.default.post(name: .updateSourceLists, object: nil)
 
         return true
@@ -889,6 +895,7 @@ extension SourceManager {
         sourceListStates.removeValue(forKey: url)
         sourceListURLs.remove(url)
         AppSettings.browse.sourceLists.set(sourceListURLs)
+        SourceSyncManager.shared.recordSourceList(url: url, added: false) // LOCAL PATCH: source sync
         await loadSourceListLanguages()
         NotificationCenter.default.post(name: .updateSourceLists, object: nil)
     }
