@@ -43,10 +43,12 @@ final class SourceSyncManager: @unchecked Sendable {
     // MARK: Setup
 
     func register() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !registered else { return }
-        registered = true
+        let alreadyRegistered = lock.withLock {
+            let value = registered
+            registered = true
+            return value
+        }
+        guard !alreadyRegistered else { return }
 
         let center = NotificationCenter.default
         center.addObserver(
