@@ -214,6 +214,70 @@ import ZIPFoundation
         #expect(range == "序章 – 终章")
     }
 
+    @Test("A volume listed as one chapter is named after the volume, not its odd chapter number")
+    func volumeEntries() {
+        let volume17 = KindleBookNaming.volumeName(17)
+        #expect(volume17 == String(format: KindleL10n.string("KINDLE_VOLUME_X"), "17"))
+        // volume number and an internal id as the chapter number
+        let byVolume = chapter(2554, volume: 17)
+        #expect(KindleBookNaming.reliableChapterNumber(byVolume) == nil)
+        #expect(KindleBookNaming.comicTitle(series: "作品", chapters: [byVolume], part: 1, of: 1) == "作品 \(volume17)")
+        #expect(KindleBookNaming.fileName(KindleBookNaming.comicTitle(series: "作品", chapters: [byVolume], part: 1, of: 1))
+            == "作品 \(volume17).epub")
+        #expect(!KindleBookNaming.comicTitle(series: "作品", chapters: [byVolume], part: 1, of: 1).contains("2554"))
+        // a title naming the volume, with or without a volume number
+        for title in ["第17卷", "第十七巻", "Vol. 17", "单行本 17"] {
+            let entry = chapter(2554, title: title)
+            #expect(KindleBookNaming.reliableChapterNumber(entry) == nil, "\(title)")
+            #expect(KindleBookNaming.comicTitle(series: "作品", chapters: [entry], part: 1, of: 1) == "作品 \(title)")
+        }
+        // the volume's own number given as chapter number
+        #expect(KindleBookNaming.range([chapter(17, title: "第17卷")], unit: comicUnit) == "第17卷")
+        // a title that is not a volume name is used as is
+        #expect(KindleBookNaming.range([chapter(2554, volume: 17, title: "番外 雨天")], unit: comicUnit) == "番外 雨天")
+        // several volumes
+        let volumes = KindleBookNaming.range([chapter(2554, volume: 17), chapter(2600, volume: 18)], unit: comicUnit)
+        #expect(volumes == String(format: KindleL10n.string("KINDLE_VOLUME_RANGE"), "17", "18"))
+        // the chapter list of the book
+        #expect(KindleBookAssembler.chapterTitle(byVolume, kind: .comic) == volume17)
+        #expect(KindleBookAssembler.chapterTitle(chapter(2554, title: "第17卷"), kind: .comic) == "第17卷")
+    }
+
+    @Test("Ordinary chapter numbers are kept")
+    func plausibleNumbers() {
+        let single = String(format: KindleL10n.string("KINDLE_RANGE_SINGLE"), "160", comicUnit)
+        // a chapter of volume 17
+        #expect(KindleBookNaming.range([chapter(160, volume: 17)], unit: comicUnit) == single)
+        #expect(KindleBookNaming.reliableChapterNumber(chapter(1100, volume: 108)) == 1100)
+        #expect(KindleBookNaming.reliableChapterNumber(chapter(150, volume: 1)) == 150)
+        // a chapter whose title also names its volume
+        #expect(KindleBookNaming.reliableChapterNumber(chapter(160, volume: 17, title: "第17卷 第160话")) == 160)
+        #expect(KindleBookAssembler.chapterTitle(chapter(160, volume: 17, title: "第17卷 第160话"), kind: .comic) == "第17卷 第160话")
+        // chapter titles that merely mention a book or a number
+        #expect(KindleBookNaming.reliableChapterNumber(chapter(12, title: "第十二章 一册书")) == 12)
+        #expect(KindleBookNaming.reliableChapterNumber(chapter(7, title: "Lucky 7")) == 7)
+        #expect(!KindleBookNaming.isVolumeTitle("卷土重来"))
+        #expect(KindleBookNaming.isVolumeTitle("卷17"))
+        #expect(KindleBookNaming.isVolumeTitle("Volume 3"))
+        #expect(!KindleBookNaming.isVolumeTitle("Revolver 3"))
+    }
+
+    @Test("The jobs list names what was sent")
+    func selectionLabels() {
+        // one entry: its volume or title, not “1 chapter”
+        #expect(KindleBookNaming.selectionLabel([chapter(2554, volume: 17)], unit: comicUnit) == KindleBookNaming.volumeName(17))
+        #expect(KindleBookNaming.selectionLabel([chapter(2554, title: "第17卷")], unit: comicUnit) == "第17卷")
+        #expect(KindleBookNaming.selectionLabel([chapter(12, title: "出发")], unit: comicUnit)
+            == "\(String(format: KindleL10n.string("KINDLE_RANGE_SINGLE"), "12", comicUnit)) 出发")
+        #expect(KindleBookNaming.selectionLabel([chapter(nil, volume: 3)], unit: comicUnit) == KindleBookNaming.volumeName(3))
+        // several: the volume range when every entry has one, otherwise only the count is shown
+        #expect(KindleBookNaming.selectionLabel([chapter(1, volume: 2), chapter(9, volume: 3)], unit: comicUnit)
+            == String(format: KindleL10n.string("KINDLE_VOLUME_RANGE"), "2", "3"))
+        #expect(KindleBookNaming.selectionLabel([chapter(1, volume: 2), chapter(2, volume: 2)], unit: comicUnit)
+            == KindleBookNaming.volumeName(2))
+        #expect(KindleBookNaming.selectionLabel([chapter(1), chapter(2)], unit: comicUnit) == nil)
+    }
+
     @Test("Numbers and file names")
     func numbers() {
         #expect(KindleBookNaming.number(12) == "12")
@@ -359,6 +423,27 @@ private func sampleProse(_ chapter: Int) -> String {
         // the 400×600 noise pages were not enlarged; the page is still shown full screen
         let page = try KindleTestSupport.string(book.url, "OEBPS/Text/p00001.xhtml")
         #expect(page.contains("left:0px; top:0px; width:1264px; height:1680px;"))
+    }
+
+    @Test("A tankōbon stored as one chapter is titled by its volume, not the source's odd number")
+    func volumeEntryTitle() async throws {
+        let fixture = try KindleDownloadFixture()
+        defer { fixture.remove() }
+        try fixture.addComicChapter("v17", pages: 2)
+        let chapters = [KindleExportChapter(key: "v17", title: nil, chapterNumber: 2554, volumeNumber: 17)]
+        let work = workDirectory()
+        defer { try? FileManager.default.removeItem(at: work) }
+        let books = try await KindleBookAssembler(workDirectory: work, options: KindleExportOptions())
+            .buildComic(try input(fixture, chapters: chapters))
+        let book = try #require(books.first)
+        let volume = String(format: KindleL10n.string("KINDLE_VOLUME_X"), "17")
+        #expect(book.title == "测试作品 \(volume)")
+        #expect(book.url.lastPathComponent.contains(volume))
+        #expect(!book.url.lastPathComponent.contains("2554"))
+        let opf = try KindleTestSupport.string(book.url, "OEBPS/content.opf")
+        #expect(opf.contains("<dc:title id=\"title\">测试作品 \(volume)</dc:title>"))
+        let nav = try KindleTestSupport.string(book.url, "OEBPS/nav.xhtml")
+        #expect(nav.contains(volume) && !nav.contains("2554"))
     }
 
     @Test("A novel volume is not cut to fit a mail; only source volumes and the chapter limit split books")

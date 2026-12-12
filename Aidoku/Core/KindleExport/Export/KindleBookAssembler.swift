@@ -92,16 +92,7 @@ final class KindleBookAssembler: @unchecked Sendable {
     }
 
     static func chapterTitle(_ chapter: KindleExportChapter, kind: KindleContentKind) -> String {
-        let unit = KindleL10n.string(kind == .comic ? "KINDLE_UNIT_COMIC" : "KINDLE_UNIT_NOVEL")
-        let title = chapter.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard let number = chapter.chapterNumber else {
-            return title.isEmpty ? chapter.key : title
-        }
-        let numbered = String(format: KindleL10n.string("KINDLE_RANGE_SINGLE"), KindleBookNaming.number(number), unit)
-        if title.isEmpty { return numbered }
-        // titles such as 「第12章 出发」 already carry the number
-        if title.contains(KindleBookNaming.number(number)) { return title }
-        return "\(numbered) \(title)"
+        KindleBookNaming.entryName(chapter, unit: KindleL10n.string(kind == .comic ? "KINDLE_UNIT_COMIC" : "KINDLE_UNIT_NOVEL"))
     }
 
     private func nextImageURL() throws -> URL {

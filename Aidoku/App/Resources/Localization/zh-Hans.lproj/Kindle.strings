@@ -44,6 +44,7 @@
 "KINDLE_UNIT_COMIC" = "话";
 "KINDLE_UNIT_NOVEL" = "章";
 "KINDLE_VOLUME_X" = "第%@卷";
+"KINDLE_VOLUME_RANGE" = "第%1$@–%2$@卷";
 "KINDLE_CONTINUED" = "（续）";
 
 /* Settings */

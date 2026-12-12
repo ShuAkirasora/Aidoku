@@ -44,6 +44,7 @@
 "KINDLE_UNIT_COMIC" = "Ch.";
 "KINDLE_UNIT_NOVEL" = "Ch.";
 "KINDLE_VOLUME_X" = "Vol. %@";
+"KINDLE_VOLUME_RANGE" = "Vol. %1$@–%2$@";
 "KINDLE_CONTINUED" = " (continued)";
 
 /* Settings */

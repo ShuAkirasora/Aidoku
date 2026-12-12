@@ -144,8 +144,18 @@ private struct KindleJobRow: View {
         return KindleL10n.string("KINDLE_STATUS_EXPORTED")
     }
 
+    /// What was sent: the volume or chapter for a single entry (a tankōbon is often one “chapter” in the
+    /// source), the volume range for several when known.
+    private var selectionLabel: String? {
+        let unit = KindleL10n.string(job.kind == .novel ? "KINDLE_UNIT_NOVEL" : "KINDLE_UNIT_COMIC")
+        return KindleBookNaming.selectionLabel(KindleBookAssembler.sortChapters(job.chapters), unit: unit)
+    }
+
     private var details: String {
-        var items = [KindleL10n.format("KINDLE_CHAPTER_COUNT", job.chapters.count)]
+        var items: [String] = []
+        if job.chapters.count != 1 {
+            items.append(KindleL10n.format("KINDLE_CHAPTER_COUNT", job.chapters.count))
+        }
         if let kind = job.kind {
             items.append(KindleL10n.string(kind == .comic ? "KINDLE_KIND_COMIC" : "KINDLE_KIND_NOVEL"))
         }
@@ -170,6 +180,12 @@ private struct KindleJobRow: View {
             Text(job.title)
                 .font(.headline)
                 .lineLimit(2)
+            if let selectionLabel {
+                Text(selectionLabel)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
             HStack {
                 Text(statusText)
                     .foregroundStyle(job.status == .exported ? Color.orange : Color.secondary)

@@ -139,20 +139,105 @@ enum KindleBookNaming {
         return text
     }
 
-    /// 「第1–3话」, 「第5话」, or the chapter title(s) when chapters are unnumbered.
+    /// 「第1–3话」, 「第5话」; the volume(s) or chapter title(s) when the chapter numbers are missing or not
+    /// trustworthy (a whole volume listed as one chapter, carrying an internal id as its number).
     static func range(_ chapters: [KindleExportChapter], unit: String) -> String {
-        let numbers = chapters.compactMap(\.chapterNumber)
         guard let first = chapters.first else { return "" }
+        let numbers = chapters.compactMap(reliableChapterNumber)
         if numbers.count == chapters.count, let low = numbers.min(), let high = numbers.max() {
             let format = KindleL10n.string(low == high ? "KINDLE_RANGE_SINGLE" : "KINDLE_RANGE")
             return low == high
                 ? String(format: format, number(low), unit)
                 : String(format: format, number(low), number(high), unit)
         }
-        let firstTitle = first.title ?? first.key
-        if chapters.count == 1 { return firstTitle }
-        let lastTitle = chapters.last?.title ?? chapters.last?.key ?? ""
-        return "\(firstTitle) – \(lastTitle)"
+        if chapters.count == 1 { return entryName(first, unit: unit) }
+        if let volumes = volumeRange(chapters) { return volumes }
+        let last = chapters.last ?? first
+        return "\(entryName(first, unit: unit)) – \(entryName(last, unit: unit))"
+    }
+
+    /// The name of one chapter entry: 「第12话 出发」, the title, the volume, or the key as a last resort.
+    static func entryName(_ chapter: KindleExportChapter, unit: String) -> String {
+        let title = chapter.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let chapterNumber = reliableChapterNumber(chapter) {
+            let numbered = String(format: KindleL10n.string("KINDLE_RANGE_SINGLE"), number(chapterNumber), unit)
+            if title.isEmpty { return numbered }
+            // titles such as 「第12章 出发」 already carry the number
+            if title.contains(number(chapterNumber)) { return title }
+            return "\(numbered) \(title)"
+        }
+        if !title.isEmpty { return title }
+        if let volume = chapter.volumeNumber { return volumeName(volume) }
+        return chapter.key
+    }
+
+    /// What was selected, for the jobs list: the entry's name for a single chapter, the volume(s) when all
+    /// chapters carry one, nil otherwise (the chapter count is shown instead).
+    static func selectionLabel(_ chapters: [KindleExportChapter], unit: String) -> String? {
+        if chapters.count == 1, let chapter = chapters.first { return entryName(chapter, unit: unit) }
+        return volumeRange(chapters)
+    }
+
+    /// 「第3卷」 / 「第3–5卷」 when every chapter has a volume number.
+    static func volumeRange(_ chapters: [KindleExportChapter]) -> String? {
+        let volumes = chapters.compactMap(\.volumeNumber)
+        guard !chapters.isEmpty, volumes.count == chapters.count, let low = volumes.min(), let high = volumes.max() else {
+            return nil
+        }
+        if low == high { return volumeName(low) }
+        return String(format: KindleL10n.string("KINDLE_VOLUME_RANGE"), number(low), number(high))
+    }
+
+    static func volumeName(_ volume: Float) -> String {
+        String(format: KindleL10n.string("KINDLE_VOLUME_X"), number(volume))
+    }
+
+    /// The chapter number, unless the entry is evidently a whole volume whose number is something else:
+    /// - the title names a volume (「第17卷」, 「Vol. 17」, 「单行本」) and not a chapter in it (「第17卷 第160话」
+    ///   whose number is 160 is a chapter), or
+    /// - the entry has a volume number and the chapter number is far beyond anything that volume could hold
+    ///   (e.g. volume 17, “chapter” 2554 — a source's internal id).
+    static func reliableChapterNumber(_ chapter: KindleExportChapter) -> Float? {
+        guard let chapterNumber = chapter.chapterNumber else { return nil }
+        let title = chapter.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if isVolumeTitle(title) && !(isChapterTitle(title) && titleNumbers(title).contains(chapterNumber)) {
+            return nil
+        }
+        if let volume = chapter.volumeNumber, chapterNumber > max(volume, 4) * maxChaptersPerVolume {
+            return nil
+        }
+        return chapterNumber
+    }
+
+    /// Generous upper bound of chapters per volume used to spot implausible chapter numbers.
+    private static let maxChaptersPerVolume: Float = 50
+
+    private static let numeral = "[0-9０-９零〇一二三四五六七八九十百千两兩]+"
+
+    /// Whether a title names a volume: 「第17卷」, 「第十七巻」, 「17册」, 「卷17」, 「Vol. 17」, 「Volume 17」, 「单行本」.
+    static func isVolumeTitle(_ title: String) -> Bool {
+        let patterns = [
+            "(^|第)\\s*\(numeral)\\s*[卷巻册冊]",
+            "^[卷巻]\\s*\(numeral)",
+            "(?i)\\bvol(ume)?\\.?\\s*[0-9]+",
+            "单行本|單行本|単行本"
+        ]
+        return patterns.contains { title.range(of: $0, options: .regularExpression) != nil }
+    }
+
+    /// Whether a title names a chapter: 「第160话」, 「12章」, 「Ch. 160」, 「Chapter 160」.
+    static func isChapterTitle(_ title: String) -> Bool {
+        let patterns = ["\(numeral)\\s*[话話章回]", "(?i)\\bch(apter)?\\.?\\s*[0-9]+"]
+        return patterns.contains { title.range(of: $0, options: .regularExpression) != nil }
+    }
+
+    /// Plain numbers in a title (「第12.5话」 → 12.5).
+    private static func titleNumbers(_ title: String) -> [Float] {
+        guard let regex = try? NSRegularExpression(pattern: "[0-9]+(\\.[0-9]+)?") else { return [] }
+        let range = NSRange(title.startIndex..., in: title)
+        return regex.matches(in: title, range: range).compactMap { match in
+            Range(match.range, in: title).flatMap { Float(title[$0]) }
+        }
     }
 
     /// 「漫画名 第1–3话 (1/2)」
@@ -169,7 +254,7 @@ enum KindleBookNaming {
         of total: Int
     ) -> String {
         if let volume {
-            let base = "\(series) \(String(format: KindleL10n.string("KINDLE_VOLUME_X"), number(volume)))"
+            let base = "\(series) \(volumeName(volume))"
             return withPart(base, part: part, of: total)
         }
         return withPart("\(series) \(range(chapters, unit: KindleL10n.string("KINDLE_UNIT_NOVEL")))", part: part, of: total)
