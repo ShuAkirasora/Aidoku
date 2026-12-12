@@ -39,7 +39,6 @@ enum KindleErrorMessages {
         if let error = error as? KindleAssemblyError {
             switch error {
                 case .noPages: return KindleL10n.string("KINDLE_ERROR_NO_PAGES")
-                case .bookTooLarge: return KindleL10n.string("KINDLE_ERROR_BOOK_TOO_LARGE")
             }
         }
         if let error = error as? KindleExportError {

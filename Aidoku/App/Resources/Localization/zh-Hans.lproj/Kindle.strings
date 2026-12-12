@@ -52,7 +52,7 @@
 "KINDLE_ADDRESS_FOOTER" = "在亚马逊「管理内容和设备 → 偏好设置 → 个人文档设置」中可以找到这个地址。";
 "KINDLE_DEVICE" = "设备";
 "KINDLE_ACCOUNT" = "发件邮箱";
-"KINDLE_ACCOUNT_FOOTER" = "Gmail 需开启两步验证并使用「应用专用密码」，不能用登录密码。密码只保存在本机钥匙串中。发件地址留空时使用用户名。";
+"KINDLE_ACCOUNT_FOOTER" = "Gmail 需开启两步验证并使用「应用专用密码」，不能用登录密码。密码只保存在本机钥匙串中。发件地址留空时使用用户名。不设置发件邮箱时，电子书一律导出为文件。";
 "KINDLE_SMTP_SERVICE" = "邮件服务";
 "KINDLE_SMTP_CUSTOM" = "自定义";
 "KINDLE_SMTP_HOST" = "SMTP 服务器";
@@ -71,7 +71,7 @@
 "KINDLE_TEST_MAIL_SUBJECT" = "Aidoku Kindle 发送测试";
 "KINDLE_TEST_MAIL_BODY" = "这是一封来自 Aidoku 的测试邮件。能收到它，说明发件设置正确。\n\n别忘了在亚马逊「个人文档设置」里把这个发件地址加入「已认可的发件人电子邮箱列表」。";
 "KINDLE_COMICS" = "漫画";
-"KINDLE_COMICS_FOOTER" = "页面会自动去白边、按屏幕等比缩放，上下保留安全留白；黑白页转为灰度以减小体积。";
+"KINDLE_COMICS_FOOTER" = "页面会自动去白边、按屏幕等比缩放，上下保留安全留白；比屏幕小的图片不放大，由 Kindle 显示时铺满；黑白页转为灰度以减小体积。漫画打包为一本完整的电子书。";
 "KINDLE_READING_DIRECTION" = "翻页方向";
 "KINDLE_DIRECTION_AUTO" = "跟随阅读模式";
 "KINDLE_DIRECTION_RTL" = "从右到左";
@@ -103,13 +103,13 @@
 "KINDLE_MAX_CHAPTERS" = "每本最多章数";
 "KINDLE_UNLIMITED" = "不限";
 "KINDLE_GENERAL" = "通用";
-"KINDLE_GENERAL_FOOTER" = "超过邮件大小上限时自动分册。Gmail 上限为 25 MB（按编码后计算）。";
+"KINDLE_GENERAL_FOOTER" = "不超过上限的电子书通过邮件发送到 Kindle；超过上限的不再拆分，而是导出为完整的 EPUB 文件，可在「发送任务」中保存到文件后手动导入。Gmail 上限为 25 MB（按编码后计算）。";
 "KINDLE_CONTENT_TYPE" = "内容类型";
 "KINDLE_CONTENT_AUTO" = "自动识别";
 "KINDLE_MAX_MAIL_SIZE" = "单封邮件上限";
 "KINDLE_NOTIFY" = "完成后通知";
 "KINDLE_HELP_TITLE" = "首次使用";
-"KINDLE_HELP" = "1. 发件邮箱用 Gmail 时，先在 Google 账号中开启两步验证，再生成应用专用密码填在上面。\n2. 在亚马逊「管理内容和设备 → 偏好设置 → 个人文档设置」中，把发件地址加入已认可的发件人列表。\n3. 填写 Kindle 邮箱，点「测试连接」。\n4. 章节下载后，在作品详情或书架长按菜单中选择「发送到 Kindle」。发送在后台进行，可在「发送任务」中查看。";
+"KINDLE_HELP" = "1. 发件邮箱用 Gmail 时，先在 Google 账号中开启两步验证，再生成应用专用密码填在上面。\n2. 在亚马逊「管理内容和设备 → 偏好设置 → 个人文档设置」中，把发件地址加入已认可的发件人列表。\n3. 填写 Kindle 邮箱，点「测试连接」。\n4. 章节下载后，在作品详情或书架长按菜单中选择「发送到 Kindle」。发送在后台进行，可在「发送任务」中查看。\n5. 超过邮件上限的电子书会导出为完整的 EPUB 文件，在「发送任务」中点「保存到文件」，再通过亚马逊 Send to Kindle 网页或电脑应用上传。";
 
 /* Errors */
 "KINDLE_ERROR_NO_KINDLE_ADDRESS" = "还没有填写 Kindle 邮箱。";
@@ -126,6 +126,18 @@
 "KINDLE_ERROR_REJECTED" = "邮件服务器拒绝（%1$ld）：%2$@";
 "KINDLE_ERROR_PROTOCOL" = "邮件服务器返回了无法识别的响应：%@";
 "KINDLE_ERROR_NO_PAGES" = "已下载的章节里没有可用的页面。";
-"KINDLE_ERROR_BOOK_TOO_LARGE" = "单页内容太大，无法放进一封邮件。";
 "KINDLE_ERROR_NOT_DOWNLOADED" = "找不到这些章节的下载内容，可能已被删除。";
 "KINDLE_ERROR_INTERRUPTED" = "应用退出时任务被中断，可以重试。";
+
+/* Exported books */
+"KINDLE_QUEUED_EXPORT_ONLY" = "已加入队列：%1$@（%2$ld 章）。尚未设置邮件发送，完成后将导出为 EPUB 文件。";
+"KINDLE_EXPORTED" = "已导出：%@。超出邮件上限，请在「发送任务」中保存到文件后手动导入。";
+"KINDLE_EXPORTED_TITLE" = "电子书已导出";
+"KINDLE_EXPORTED_BODY" = "%@ 超出邮件上限，已导出为 EPUB 文件。打开「发送任务」保存到文件后手动导入 Kindle。";
+"KINDLE_EXPORT_FILE_MISSING" = "导出的文件已不存在，请重新发送。";
+"KINDLE_STATUS_EXPORTED" = "已导出（超出邮件上限，请手动导入）";
+"KINDLE_STATUS_EXPORTED_MIXED" = "已发送 %1$ld 册，导出 %2$ld 册（请手动导入）";
+"KINDLE_PART_EXPORTED_TOO_LARGE" = "超出邮件上限，未通过邮件发送。请保存到文件后手动导入。";
+"KINDLE_PART_EXPORTED_NO_MAIL" = "尚未设置邮件发送，已导出为文件。请保存到文件后手动导入。";
+"KINDLE_SAVE_TO_FILES" = "保存到文件";
+"KINDLE_MANUAL_IMPORT_HINT" = "超出邮件上限的电子书不会拆分，而是导出为完整的 EPUB。点「保存到文件」存到「文件」App 或 iCloud 云盘，再用亚马逊 Send to Kindle 网页或电脑应用上传到 Kindle。导出文件保留 7 天，删除任务时一并删除。";

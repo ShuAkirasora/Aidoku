@@ -34,9 +34,11 @@ struct KindleImageOptions: Sendable {
     var cropBorders = true
     var widePages: WidePageMode = .split
     var rightToLeft = true
-    /// Pad the output with white to exactly `targetSize` (fixed-layout pages); otherwise output the fitted size.
+    /// Pad the output with white to the shape of `targetSize` (fixed-layout pages); otherwise output the fitted size.
     var padToTarget = true
-    /// Scale small images up to fill the box. Without padding, the reading system scales instead.
+    /// Scale small images up to fill the box. When false, a padded page of a small image is a
+    /// proportionally smaller canvas of the same shape (margins scaled along), which the reading
+    /// system scales up to the screen: same layout, without spending bytes on upscaled pixels.
     var allowUpscale = true
     var colorQuality: Double = 0.75
     var grayQuality: Double = 0.8
@@ -56,6 +58,7 @@ struct KindleImageOptions: Sendable {
             targetSize: device.size,
             colorMode: device.isColor ? .auto : .grayscale,
             rightToLeft: rightToLeft,
+            allowUpscale: false,
             verticalSafeMargin: (comicVerticalSafeMargin * device.size.height / 1680).rounded()
         )
     }
@@ -198,14 +201,19 @@ enum KindleImageProcessor {
     ) throws -> KindleProcessedImage {
         let sourceWidth = Double(rotate ? image.height : image.width)
         let sourceHeight = Double(rotate ? image.width : image.height)
-        let target = options.targetSize
-        let margin = options.padToTarget ? max(0, min(options.verticalSafeMargin, target.height / 4)) : 0
+        var target = options.targetSize
+        var margin = options.padToTarget ? max(0, min(options.verticalSafeMargin, target.height / 4)) : 0
         var scale = min(target.width / sourceWidth, (target.height - 2 * margin) / sourceHeight)
-        if !options.allowUpscale {
-            scale = min(scale, 1)
+        if !options.allowUpscale && scale > 1 {
+            if options.padToTarget {
+                // shrink the whole page box instead of enlarging the picture
+                target = CGSize(width: (target.width / scale).rounded(), height: (target.height / scale).rounded())
+                margin /= scale
+            }
+            scale = 1
         }
-        let drawWidth = max(1, (sourceWidth * scale).rounded())
-        let drawHeight = max(1, (sourceHeight * scale).rounded())
+        let drawWidth = max(1, min(target.width, (sourceWidth * scale).rounded()))
+        let drawHeight = max(1, min(target.height - 2 * margin, (sourceHeight * scale).rounded()))
         let canvasWidth = Int(options.padToTarget ? target.width : drawWidth)
         let canvasHeight = Int(options.padToTarget ? target.height : drawHeight)
 

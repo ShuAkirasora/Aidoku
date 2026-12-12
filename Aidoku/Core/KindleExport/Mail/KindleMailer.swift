@@ -17,6 +17,14 @@ struct KindleMailConfiguration: Sendable, Hashable {
         case missingAccount
         case missingPassword
         case invalidAddress(String)
+
+        /// Nothing (or not enough) has been entered yet, as opposed to a wrong entry.
+        var isMissingSetup: Bool {
+            switch self {
+                case .missingKindleAddress, .missingAccount, .missingPassword: true
+                case .invalidAddress: false
+            }
+        }
     }
 
     /// Reads the settings and the keychain.

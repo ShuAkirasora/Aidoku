@@ -9,9 +9,49 @@
 
 import Foundation
 
+/// A page image, in memory or in a file so that big books are written one page at a time.
+struct FixedLayoutPage: Sendable, Hashable {
+    enum Content: Sendable, Hashable {
+        case data(Data)
+        case file(URL)
+    }
+
+    var content: Content
+    var width: Int
+    var height: Int
+
+    init(_ image: KindleProcessedImage) {
+        content = .data(image.data)
+        width = image.width
+        height = image.height
+    }
+
+    init(file: URL, width: Int, height: Int) {
+        content = .file(file)
+        self.width = width
+        self.height = height
+    }
+
+    func data() throws -> Data {
+        switch content {
+            case let .data(data): data
+            case let .file(url): try Data(contentsOf: url)
+        }
+    }
+}
+
 struct FixedLayoutChapter: Sendable {
     var title: String
-    var pages: [KindleProcessedImage]
+    var pages: [FixedLayoutPage]
+
+    init(title: String, pages: [FixedLayoutPage]) {
+        self.title = title
+        self.pages = pages
+    }
+
+    init(title: String, pages: [KindleProcessedImage]) {
+        self.init(title: title, pages: pages.map(FixedLayoutPage.init))
+    }
 }
 
 struct FixedLayoutBook: Sendable {
@@ -55,10 +95,12 @@ enum FixedLayoutEPUBBuilder {
         try writer.addContent(href: "Styles/fixed.css", string: css(width: width, height: height))
 
         // the first page doubles as cover when there is no separate cover image
-        let cover = book.cover ?? book.chapters.first { !$0.pages.isEmpty }?.pages.first
+        let cover = book.cover.map(FixedLayoutPage.init) ?? book.chapters.first { !$0.pages.isEmpty }?.pages.first
         if let cover {
             package.extraMetadata.insert("<meta name=\"cover\" content=\"cover-img\"/>", at: 0)
-            try writer.addContent(href: "Images/cover.jpg", data: cover.data, compress: false)
+            try autoreleasepool {
+                try writer.addContent(href: "Images/cover.jpg", data: cover.data(), compress: false)
+            }
             package.manifest.append(.init(
                 id: "cover-img", href: "Images/cover.jpg", mediaType: EPUBMediaType.jpeg, properties: "cover-image"
             ))
@@ -83,7 +125,9 @@ enum FixedLayoutEPUBBuilder {
                 let name = String(format: "p%05d", number)
                 let imageHref = "Images/\(name).jpg"
                 let pageHref = "Text/\(name).xhtml"
-                try writer.addContent(href: imageHref, data: page.data, compress: false)
+                try autoreleasepool {
+                    try writer.addContent(href: imageHref, data: page.data(), compress: false)
+                }
                 try writer.addContent(
                     href: pageHref,
                     string: pageXHTML(title: "\(chapter.title) \(number)", image: "../\(imageHref)", page: page, book: book, lang: lang)
@@ -122,14 +166,15 @@ enum FixedLayoutEPUBBuilder {
     static func pageXHTML(
         title: String,
         image: String,
-        page: KindleProcessedImage,
+        page: FixedLayoutPage,
         book: FixedLayoutBook,
         lang: String
     ) -> String {
         let width = book.device.width
         let height = book.device.height
-        // images are normally padded to the screen size already; centre anything that isn't
-        let scale = min(Double(width) / Double(page.width), Double(height) / Double(page.height), 1)
+        // pages have the shape of the screen (smaller when the source was small): fit them to the
+        // viewport, so they fill it, and centre anything of another shape
+        let scale = min(Double(width) / Double(page.width), Double(height) / Double(page.height))
         let shownWidth = Int((Double(page.width) * scale).rounded())
         let shownHeight = Int((Double(page.height) * scale).rounded())
         let left = (width - shownWidth) / 2

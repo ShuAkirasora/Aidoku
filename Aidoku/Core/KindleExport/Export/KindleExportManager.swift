@@ -3,9 +3,12 @@
 //  Aidoku
 //
 //  LOCAL PATCH: kindle — the export queue. Jobs run one at a time: read the downloaded pages,
-//  detect comic or novel, build the books, send each one (three tries with backoff for
-//  temporary errors). Sent parts are remembered, so a retry only sends what is missing.
-//  Work files are deleted on success and kept for seven days after a failure.
+//  detect comic or novel, build complete books, then deliver each one: books that fit one mail
+//  are sent (three tries with backoff for temporary errors), bigger ones — or all of them when
+//  no mail account is set up — are kept as files for the user to save and import by hand.
+//  Delivered parts are remembered, so a retry only handles what is missing. Work files are
+//  deleted when a job ends (kept seven days after a failure); exported books stay until the job
+//  is deleted or seven days have passed.
 //
 
 import Foundation
@@ -25,6 +28,8 @@ actor KindleExportManager {
 
     private let stateURL: URL
     private let workRoot: URL
+    /// Exported books, in Application Support so the system does not purge them like caches.
+    nonisolated let exportRoot: URL
     private let optionsProvider: @Sendable () -> KindleExportOptions
     private let mailConfigurationProvider: @Sendable () throws -> KindleMailConfiguration
     private let mailFactory: KindleMailer.ClientFactory
@@ -47,6 +52,7 @@ actor KindleExportManager {
         let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let stateDirectory = stateDirectory ?? support.appendingPathComponent("KindleExport", isDirectory: true)
         self.stateURL = stateDirectory.appendingPathComponent("jobs.json")
+        self.exportRoot = stateDirectory.appendingPathComponent("Exports", isDirectory: true)
         self.workRoot = workRoot ?? caches.appendingPathComponent("KindleExport", isDirectory: true)
         self.downloadsRoot = downloadsRoot
         self.optionsProvider = options
@@ -98,6 +104,15 @@ actor KindleExportManager {
         workRoot.appendingPathComponent(id.uuidString, isDirectory: true)
     }
 
+    nonisolated func exportDirectory(for id: UUID) -> URL {
+        exportRoot.appendingPathComponent(id.uuidString, isDirectory: true)
+    }
+
+    /// The exported file of a part, if it was exported.
+    nonisolated func exportedFileURL(job id: UUID, part: KindleExportPart) -> URL? {
+        part.exportedFileName.map { exportDirectory(for: id).appendingPathComponent($0) }
+    }
+
     /// Removes finished jobs and work files older than the retention interval, and orphaned work folders.
     func cleanupStale(now: Date = Date()) {
         let cutoff = now.addingTimeInterval(-Self.retentionInterval)
@@ -107,6 +122,11 @@ actor KindleExportManager {
         let known = Set(jobs.filter { $0.status == .failed || $0.status.isActive }.map(\.id.uuidString))
         let folders = (try? FileManager.default.contentsOfDirectory(at: workRoot, includingPropertiesForKeys: nil)) ?? []
         for folder in folders where !known.contains(folder.lastPathComponent) {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let listed = Set(jobs.map(\.id.uuidString))
+        let exports = (try? FileManager.default.contentsOfDirectory(at: exportRoot, includingPropertiesForKeys: nil)) ?? []
+        for folder in exports where !listed.contains(folder.lastPathComponent) {
             try? FileManager.default.removeItem(at: folder)
         }
     }
@@ -172,6 +192,7 @@ actor KindleExportManager {
         }
         jobs.removeAll { $0.id == id }
         try? FileManager.default.removeItem(at: workDirectory(for: id))
+        try? FileManager.default.removeItem(at: exportDirectory(for: id))
         save()
         publish(force: true)
     }
@@ -180,6 +201,7 @@ actor KindleExportManager {
         let finished = jobs.filter { !$0.status.isActive }
         for job in finished {
             try? FileManager.default.removeItem(at: workDirectory(for: job.id))
+            try? FileManager.default.removeItem(at: exportDirectory(for: job.id))
         }
         jobs.removeAll { !$0.status.isActive }
         save()
@@ -232,7 +254,7 @@ actor KindleExportManager {
         jobs[index].status = status
         jobs[index].finishedAt = Date()
         jobs[index].updatedAt = Date()
-        if status == .completed {
+        if status.isSuccess {
             jobs[index].progress = 1
             jobs[index].errorMessage = nil
         }
@@ -281,42 +303,82 @@ actor KindleExportManager {
     }
 
     private func process(_ id: UUID) async throws {
-        var job = try job(id)
+        let options = optionsProvider()
         let workDirectory = workDirectory(for: id)
         let booksDirectory = workDirectory.appendingPathComponent("books", isDirectory: true)
 
-        // books from an earlier attempt can be reused when all of them are still there
-        var books: [KindleBuiltBook] = job.parts.map {
-            KindleBuiltBook(title: $0.title, url: booksDirectory.appendingPathComponent($0.fileName), bytes: $0.bytes)
+        // books from an earlier attempt can be reused when the undelivered ones are still there
+        let earlier = try job(id).parts
+        let reusable = !earlier.isEmpty && earlier.filter { !$0.isDelivered }.allSatisfy {
+            FileManager.default.fileExists(atPath: booksDirectory.appendingPathComponent($0.fileName).path)
         }
-        let reusable = !books.isEmpty && books.allSatisfy { FileManager.default.fileExists(atPath: $0.url.path) }
         if !reusable {
-            books = try await build(id, workDirectory: workDirectory)
-            let previous = job.parts
+            let books = try await build(id, workDirectory: workDirectory, options: options)
             update(id, save: true) { job in
                 job.parts = books.map { book in
-                    KindleExportPart(
+                    var part = KindleExportPart(
                         title: book.title,
                         fileName: book.url.lastPathComponent,
                         bytes: book.bytes,
-                        sent: previous.contains { $0.title == book.title && $0.sent }
+                        delivery: book.bytes <= options.bookBudget ? .mail : .file
                     )
+                    if let old = earlier.first(where: { $0.title == book.title && $0.isDelivered }) {
+                        part.sent = old.sent
+                        part.exportReason = old.exportReason
+                        part.exportedFileName = old.exportedFileName
+                    }
+                    return part
                 }
             }
         }
-        job = try self.job(id)
 
-        // send
-        let configuration = try mailConfigurationProvider()
-        update(id, save: true) { $0.status = .sending; $0.progress = 0 }
-        for (index, part) in job.parts.enumerated() where !part.sent {
+        // deliver
+        let parts = try job(id).parts
+        var configuration: KindleMailConfiguration?
+        var mailNotConfigured = false
+        for (index, part) in parts.enumerated() where !part.isDelivered {
             try Task.checkCancellation()
+            let file = booksDirectory.appendingPathComponent(part.fileName)
+            if part.delivery == .mail && configuration == nil && !mailNotConfigured {
+                do {
+                    configuration = try mailConfigurationProvider()
+                } catch let problem as KindleMailConfiguration.Problem where problem.isMissingSetup {
+                    // without a mail account every book is exported instead
+                    mailNotConfigured = true
+                }
+            }
+            guard part.delivery == .mail, let configuration else {
+                let name = try export(file, title: part.title, job: id)
+                let reason: KindleExportPart.ExportReason = part.delivery == .file ? .tooLarge : .mailNotConfigured
+                update(id, save: true) {
+                    $0.parts[index].exportedFileName = name
+                    $0.parts[index].exportReason = reason
+                }
+                continue
+            }
             update(id) { $0.currentPart = index; $0.status = .sending }
-            try await send(books[index], part: (index, job.parts.count), id: id, configuration: configuration)
+            let book = KindleBuiltBook(title: part.title, url: file, bytes: part.bytes)
+            try await send(book, part: (index, parts.count), id: id, configuration: configuration)
             update(id, save: true) { $0.parts[index].sent = true }
+            try? FileManager.default.removeItem(at: file)
         }
         guard let index = jobs.firstIndex(where: { $0.id == id }) else { return }
-        finish(index: index, status: .completed)
+        finish(index: index, status: jobs[index].parts.contains(where: \.isExported) ? .exported : .completed)
+    }
+
+    /// Moves a built book into the job's export folder under a readable name.
+    private func export(_ file: URL, title: String, job id: UUID) throws -> String {
+        let directory = exportDirectory(for: id)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let base = KindleBookNaming.fileName(title)
+        var name = base
+        var counter = 1
+        while FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path) {
+            counter += 1
+            name = (base as NSString).deletingPathExtension + " (\(counter)).epub"
+        }
+        try FileManager.default.moveItem(at: file, to: directory.appendingPathComponent(name))
+        return name
     }
 
     private func send(
@@ -353,7 +415,7 @@ actor KindleExportManager {
         }
     }
 
-    private func build(_ id: UUID, workDirectory: URL) async throws -> [KindleBuiltBook] {
+    private func build(_ id: UUID, workDirectory: URL, options: KindleExportOptions) async throws -> [KindleBuiltBook] {
         let job = try job(id)
         update(id, save: true) { $0.status = .preparing; $0.progress = 0; $0.errorMessage = nil }
         try? FileManager.default.removeItem(at: workDirectory)
@@ -400,7 +462,7 @@ actor KindleExportManager {
         )
         let assembler = KindleBookAssembler(
             workDirectory: workDirectory,
-            options: optionsProvider(),
+            options: options,
             fetcher: KindleSourceImageFetcher(sourceKey: job.sourceKey)
         )
         let progress: KindleBookAssembler.Progress = { [weak self] fraction in

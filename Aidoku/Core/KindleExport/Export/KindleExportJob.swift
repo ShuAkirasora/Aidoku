@@ -18,10 +18,53 @@ struct KindleExportChapter: Codable, Sendable, Hashable {
 }
 
 struct KindleExportPart: Codable, Sendable, Hashable {
+    enum Delivery: String, Codable, Sendable {
+        /// Small enough for one mail: sent to the Kindle address.
+        case mail
+        /// Kept as a file for the user to save and import by hand.
+        case file
+    }
+
+    enum ExportReason: String, Codable, Sendable {
+        /// Bigger than the mail size limit.
+        case tooLarge
+        /// No mail account set up.
+        case mailNotConfigured
+    }
+
     var title: String
     var fileName: String
     var bytes: Int
+    var delivery: Delivery = .mail
+    /// Mailed successfully.
     var sent = false
+    /// Why the book was exported instead of mailed (set once it is exported).
+    var exportReason: ExportReason?
+    /// Name of the exported file in the job's export folder.
+    var exportedFileName: String?
+
+    var isExported: Bool { exportedFileName != nil }
+    var isDelivered: Bool { sent || isExported }
+
+    init(title: String, fileName: String, bytes: Int, delivery: Delivery = .mail, sent: Bool = false) {
+        self.title = title
+        self.fileName = fileName
+        self.bytes = bytes
+        self.delivery = delivery
+        self.sent = sent
+    }
+
+    // jobs saved by earlier versions have no delivery fields
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        title = try container.decode(String.self, forKey: .title)
+        fileName = try container.decode(String.self, forKey: .fileName)
+        bytes = try container.decode(Int.self, forKey: .bytes)
+        delivery = try container.decodeIfPresent(Delivery.self, forKey: .delivery) ?? .mail
+        sent = try container.decodeIfPresent(Bool.self, forKey: .sent) ?? false
+        exportReason = try container.decodeIfPresent(ExportReason.self, forKey: .exportReason)
+        exportedFileName = try container.decodeIfPresent(String.self, forKey: .exportedFileName)
+    }
 }
 
 struct KindleExportJob: Codable, Sendable, Hashable, Identifiable {
@@ -32,15 +75,19 @@ struct KindleExportJob: Codable, Sendable, Hashable, Identifiable {
         case sending
         case waitingToRetry
         case completed
+        /// Finished, with at least one book kept as a file to import by hand.
+        case exported
         case failed
         case cancelled
 
         var isActive: Bool {
             switch self {
                 case .queued, .preparing, .building, .sending, .waitingToRetry: true
-                case .completed, .failed, .cancelled: false
+                case .completed, .exported, .failed, .cancelled: false
             }
         }
+
+        var isSuccess: Bool { self == .completed || self == .exported }
     }
 
     let id: UUID
@@ -76,7 +123,8 @@ struct KindleExportJob: Codable, Sendable, Hashable, Identifiable {
     var finishedAt: Date?
 
     var kind: KindleContentKind? { kindOverride ?? detectedKind }
-    var allPartsSent: Bool { !parts.isEmpty && parts.allSatisfy(\.sent) }
+    var allPartsDelivered: Bool { !parts.isEmpty && parts.allSatisfy(\.isDelivered) }
+    var exportedParts: [KindleExportPart] { parts.filter(\.isExported) }
 }
 
 enum KindleBookNaming {

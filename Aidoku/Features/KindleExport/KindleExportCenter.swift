@@ -56,7 +56,7 @@ final class KindleExportCenter: ObservableObject {
 
     /// Sends the downloaded ones of `chapters`.
     func send(manga: AidokuRunner.Manga, chapters: [AidokuRunner.Chapter], kind: KindleContentKind? = nil) {
-        guard ensureConfigured() else { return }
+        guard checkConfiguration() else { return }
         let sourceOrder = Dictionary(
             (manga.chapters ?? chapters).enumerated().map { ($1.key, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -86,7 +86,7 @@ final class KindleExportCenter: ObservableObject {
 
     /// Sends every downloaded chapter of each series.
     func sendAllDownloaded(manga list: [AidokuRunner.Manga]) {
-        guard ensureConfigured() else { return }
+        guard checkConfiguration() else { return }
         Task {
             var queued = 0
             for manga in list {
@@ -153,7 +153,8 @@ final class KindleExportCenter: ObservableObject {
         }
         await manager.enqueue(job)
         if announce {
-            showMessage(KindleL10n.format("KINDLE_QUEUED", job.title, chapters.count))
+            let key = exportOnly ? "KINDLE_QUEUED_EXPORT_ONLY" : "KINDLE_QUEUED"
+            showMessage(KindleL10n.format(key, job.title, chapters.count))
         }
     }
 
@@ -186,22 +187,51 @@ final class KindleExportCenter: ObservableObject {
 
     func cancel(_ job: KindleExportJob) { Task { await manager.cancel(job.id) } }
     func retry(_ job: KindleExportJob) {
-        guard ensureConfigured() else { return }
+        guard checkConfiguration() else { return }
         Task { await manager.retry(job.id) }
     }
     func resend(_ job: KindleExportJob, as kind: KindleContentKind) {
-        guard ensureConfigured() else { return }
+        guard checkConfiguration() else { return }
         Task { await manager.resend(job.id, as: kind) }
+    }
+
+    // MARK: Exported books
+
+    /// The exported book of a part, when it still exists.
+    func exportedFile(_ job: KindleExportJob, part: KindleExportPart) -> URL? {
+        guard let url = manager.exportedFileURL(job: job.id, part: part),
+              FileManager.default.fileExists(atPath: url.path)
+        else { return nil }
+        return url
+    }
+
+    /// Lets the user save a copy with the system file exporter (Files, iCloud Drive, …).
+    func saveToFiles(_ job: KindleExportJob, part: KindleExportPart) {
+        guard let url = exportedFile(job, part: part) else {
+            showMessage(KindleL10n.string("KINDLE_EXPORT_FILE_MISSING"))
+            return
+        }
+        guard let presenter = UIApplication.shared.appDelegate?.topViewController else { return }
+        let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        picker.shouldShowFileExtensions = true
+        presenter.present(picker, animated: true)
     }
     func remove(_ job: KindleExportJob) { Task { await manager.remove(job.id) } }
     func removeFinished() { Task { await manager.removeFinished() } }
 
     // MARK: Feedback
 
-    /// Shows what is missing instead of queueing a job that cannot be sent.
-    private func ensureConfigured() -> Bool {
+    /// Whether books can only be exported as files (no mail account set up yet).
+    private var exportOnly: Bool {
+        (try? KindleMailConfiguration.current()) == nil
+    }
+
+    /// A missing mail account is fine (books are then exported as files); a wrong entry is not.
+    private func checkConfiguration() -> Bool {
         do {
             _ = try KindleMailConfiguration.current()
+            return true
+        } catch let problem as KindleMailConfiguration.Problem where problem.isMissingSetup {
             return true
         } catch {
             UIApplication.shared.appDelegate?.presentAlert(
@@ -217,16 +247,31 @@ final class KindleExportCenter: ObservableObject {
     }
 
     private func finished(_ job: KindleExportJob) {
-        guard job.status == .completed || job.status == .failed else { return }
-        let message = job.status == .completed
-            ? KindleL10n.format("KINDLE_SENT", job.title)
-            : KindleL10n.format("KINDLE_FAILED", job.title)
+        let message: String
+        let title: String
+        let body: String
+        switch job.status {
+            case .completed:
+                message = KindleL10n.format("KINDLE_SENT", job.title)
+                title = KindleL10n.string("KINDLE_SENT_TITLE")
+                body = job.title
+            case .exported:
+                message = KindleL10n.format("KINDLE_EXPORTED", job.title)
+                title = KindleL10n.string("KINDLE_EXPORTED_TITLE")
+                body = KindleL10n.format("KINDLE_EXPORTED_BODY", job.title)
+            case .failed:
+                message = KindleL10n.format("KINDLE_FAILED", job.title)
+                title = KindleL10n.string("KINDLE_FAILED_TITLE")
+                body = "\(job.title)\n\(job.errorMessage ?? "")"
+            default:
+                return
+        }
         if UIApplication.shared.applicationState == .active {
             showMessage(message)
         } else if AppSettings.kindle.notifyOnFinish.get() {
             let content = UNMutableNotificationContent()
-            content.title = KindleL10n.string(job.status == .completed ? "KINDLE_SENT_TITLE" : "KINDLE_FAILED_TITLE")
-            content.body = job.status == .completed ? job.title : "\(job.title)\n\(job.errorMessage ?? "")"
+            content.title = title
+            content.body = body
             content.threadIdentifier = "kindleExport"
             let request = UNNotificationRequest(identifier: "kindleExport.\(job.id.uuidString)", content: content, trigger: nil)
             UNUserNotificationCenter.current().add(request)

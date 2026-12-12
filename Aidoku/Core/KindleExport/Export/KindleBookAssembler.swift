@@ -2,9 +2,10 @@
 //  KindleBookAssembler.swift
 //  Aidoku
 //
-//  LOCAL PATCH: kindle — turns downloaded chapters into one or more EPUB files that each fit a
-//  mail: processes every image once (kept on disk, not in memory), plans the books by real
-//  sizes, writes them, and plans again with a smaller budget if a book still came out too big.
+//  LOCAL PATCH: kindle — turns downloaded chapters into EPUB files: processes every image once
+//  (kept on disk, written into the book page by page), and makes one book of a comic export and
+//  one book per source volume (or chapter limit) of a novel. Books are never cut to fit a mail;
+//  the export queue mails the ones that fit and keeps the others as files.
 //
 
 import Foundation
@@ -38,7 +39,6 @@ struct KindleAssemblyInput: Sendable {
 
 enum KindleAssemblyError: Error, Equatable {
     case noPages
-    case bookTooLarge(bytes: Int)
 }
 
 final class KindleBookAssembler: @unchecked Sendable {
@@ -173,61 +173,29 @@ final class KindleBookAssembler: @unchecked Sendable {
         }
         guard pagesByChapter.contains(where: { !$0.isEmpty }) else { throw KindleAssemblyError.noPages }
 
-        // 2. plan and write, shrinking the budget if a book overshoots
-        let pageOverhead = 1_500
-        let largestPage = pagesByChapter.flatMap { $0 }.map(\.bytes).max() ?? 0
-        var budget = options.bookBudget
-        for _ in 0..<4 {
-            let plannerChapters = pagesByChapter.map { pages in
-                KindlePlannerChapter(itemSizes: pages.map { $0.bytes + pageOverhead })
-            }
-            let plan = KindleVolumePlanner.plan(plannerChapters, budget: budget, overhead: largestPage + 32 * 1024)
-                .filter { $0.slices.contains { !$0.items.isEmpty } }
-            var books: [KindleBuiltBook] = []
-            var overshoot: Int?
-            for (index, planned) in plan.enumerated() {
-                try Task.checkCancellation()
-                let chapters = planned.chapterIndices.map { input.chapters[$0].chapter }
-                let title = KindleBookNaming.comicTitle(series: input.title, chapters: chapters, part: index + 1, of: plan.count)
-                var fixedChapters: [FixedLayoutChapter] = []
-                for slice in planned.slices where !slice.items.isEmpty {
-                    let chapter = input.chapters[slice.chapter].chapter
-                    let pages = try pagesByChapter[slice.chapter][slice.items].map { try $0.load() }
-                    let chapterTitle = Self.chapterTitle(chapter, kind: .comic)
-                    if let last = fixedChapters.last, last.title == chapterTitle {
-                        fixedChapters[fixedChapters.count - 1].pages += pages
-                    } else {
-                        fixedChapters.append(FixedLayoutChapter(title: chapterTitle, pages: pages))
-                    }
-                }
-                let book = FixedLayoutBook(
-                    metadata: metadata(input, title: title, chapterKeys: chapters.map(\.key)),
-                    rightToLeft: input.rightToLeft,
-                    device: options.device,
-                    cover: nil,
-                    chapters: fixedChapters
-                )
-                let url = try fileURL(for: title, index: index)
-                try? FileManager.default.removeItem(at: url)
-                try FixedLayoutEPUBBuilder.build(book, to: url)
-                let bytes = Self.fileSize(url)
-                books.append(KindleBuiltBook(title: title, url: url, bytes: bytes))
-                if bytes > options.bookBudget {
-                    overshoot = bytes
-                    break
-                }
-                progress?(0.9 + 0.1 * Double(index + 1) / Double(plan.count))
-            }
-            guard let overshoot else { return books }
-            for book in books {
-                try? FileManager.default.removeItem(at: book.url)
-            }
-            if plan.allSatisfy({ $0.slices.reduce(0) { $0 + $1.items.count } <= 1 }) {
-                throw KindleAssemblyError.bookTooLarge(bytes: overshoot)
-            }
-            budget = Int(Double(budget) * 0.85)
+        // 2. one book with every selected chapter; whether it fits a mail is decided by the caller
+        try Task.checkCancellation()
+        let chapters = input.chapters.map(\.chapter)
+        let title = KindleBookNaming.comicTitle(series: input.title, chapters: chapters, part: 1, of: 1)
+        var fixedChapters: [FixedLayoutChapter] = []
+        for (index, pages) in pagesByChapter.enumerated() where !pages.isEmpty {
+            fixedChapters.append(FixedLayoutChapter(
+                title: Self.chapterTitle(input.chapters[index].chapter, kind: .comic),
+                pages: pages.map { FixedLayoutPage(file: $0.url, width: $0.width, height: $0.height) }
+            ))
         }
-        throw KindleAssemblyError.bookTooLarge(bytes: budget)
+        let book = FixedLayoutBook(
+            metadata: metadata(input, title: title, chapterKeys: chapters.map(\.key)),
+            rightToLeft: input.rightToLeft,
+            device: options.device,
+            cover: nil,
+            chapters: fixedChapters
+        )
+        let url = try fileURL(for: title, index: 0)
+        try? FileManager.default.removeItem(at: url)
+        try FixedLayoutEPUBBuilder.build(book, to: url)
+        progress?(1)
+        return [KindleBuiltBook(title: title, url: url, bytes: Self.fileSize(url))]
     }
 
     // MARK: - Novels
@@ -269,33 +237,16 @@ final class KindleBookAssembler: @unchecked Sendable {
         }
         let cover = try await novelCover(input)
 
-        // 3. plan: items are blocks; source volumes start new books
+        // 3. plan: a book per source volume (when enabled) and at most `maxChaptersPerBook` chapters;
+        // never cut to fit a mail, a book that is too big for one is exported as a file instead
         let groupStarts = Self.volumeGroupStarts(input.chapters.map(\.chapter), enabled: options.splitBySourceVolume)
-        var budget = options.bookBudget
-        for _ in 0..<4 {
-            let plannerChapters = chapters.enumerated().map { index, chapter in
-                KindlePlannerChapter(
-                    itemSizes: chapter.blocks.map { Self.estimate($0, images: images) },
-                    startsGroup: groupStarts.contains(index)
-                )
-            }
-            let overhead = (cover?.bytes ?? 120 * 1024) + 64 * 1024
-            let plan = KindleVolumePlanner.plan(
-                plannerChapters, budget: budget, overhead: overhead, maxChapters: options.maxChaptersPerBook
-            )
-            let books = try writeNovelBooks(
-                plan: plan, chapters: chapters, input: input, assets: NovelAssets(images: images, cover: cover), progress: progress
-            )
-            guard let overshoot = books.first(where: { $0.bytes > options.bookBudget }) else { return books }
-            for book in books {
-                try? FileManager.default.removeItem(at: book.url)
-            }
-            if plan.allSatisfy({ $0.slices.reduce(0) { $0 + $1.items.count } <= 1 }) {
-                throw KindleAssemblyError.bookTooLarge(bytes: overshoot.bytes)
-            }
-            budget = Int(Double(budget) * 0.85)
+        let plannerChapters = chapters.enumerated().map { index, chapter in
+            KindlePlannerChapter(itemSizes: Array(repeating: 1, count: chapter.blocks.count), startsGroup: groupStarts.contains(index))
         }
-        throw KindleAssemblyError.bookTooLarge(bytes: budget)
+        let plan = KindleVolumePlanner.plan(plannerChapters, budget: Int.max / 2, maxChapters: options.maxChaptersPerBook)
+        return try writeNovelBooks(
+            plan: plan, chapters: chapters, input: input, assets: NovelAssets(images: images, cover: cover), progress: progress
+        )
     }
 
     private struct NovelAssets {
@@ -399,13 +350,6 @@ final class KindleBookAssembler: @unchecked Sendable {
             starts.insert(index)
         }
         return starts
-    }
-
-    /// Compressed size estimate of a block: deflate brings CJK text to roughly half.
-    private static func estimate(_ block: NovelBlock, images: [String: StoredImage]) -> Int {
-        let text = block.plainText.utf8.count
-        let imageBytes = block.imageKeys.reduce(0) { $0 + (images[$1]?.bytes ?? 0) }
-        return Int(Double(text) * 0.6) + 24 + imageBytes
     }
 
     private func resolveImage(key: String, local: KindleImageLocation?) async throws -> StoredImage? {

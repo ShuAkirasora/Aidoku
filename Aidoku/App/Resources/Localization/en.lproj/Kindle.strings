@@ -52,7 +52,7 @@
 "KINDLE_ADDRESS_FOOTER" = "Find this address on Amazon under Manage Your Content and Devices → Preferences → Personal Document Settings.";
 "KINDLE_DEVICE" = "Device";
 "KINDLE_ACCOUNT" = "Mail Account";
-"KINDLE_ACCOUNT_FOOTER" = "Gmail needs two-step verification and an app password, not your sign-in password. The password is stored only in this device's keychain. The user name is used as sender when the sender address is empty.";
+"KINDLE_ACCOUNT_FOOTER" = "Gmail needs two-step verification and an app password, not your sign-in password. The password is stored only in this device's keychain. The user name is used as sender when the sender address is empty. Without a mail account, books are always exported as files.";
 "KINDLE_SMTP_SERVICE" = "Service";
 "KINDLE_SMTP_CUSTOM" = "Custom";
 "KINDLE_SMTP_HOST" = "SMTP Server";
@@ -71,7 +71,7 @@
 "KINDLE_TEST_MAIL_SUBJECT" = "Aidoku Send to Kindle Test";
 "KINDLE_TEST_MAIL_BODY" = "This is a test mail from Aidoku. If you received it, the mail settings work.\n\nRemember to add this sender address to the Approved Personal Document E-mail List in Amazon's Personal Document Settings.";
 "KINDLE_COMICS" = "Comics";
-"KINDLE_COMICS_FOOTER" = "Pages are cropped, fitted to the screen with a safe margin at the top and bottom, and black-and-white pages become greyscale to keep books small.";
+"KINDLE_COMICS_FOOTER" = "Pages are cropped, fitted to the screen with a safe margin at the top and bottom, small images are not enlarged (the Kindle scales them to the screen), and black-and-white pages become greyscale. A comic export is one complete book.";
 "KINDLE_READING_DIRECTION" = "Page Direction";
 "KINDLE_DIRECTION_AUTO" = "Follow Reading Mode";
 "KINDLE_DIRECTION_RTL" = "Right to Left";
@@ -103,13 +103,13 @@
 "KINDLE_MAX_CHAPTERS" = "Chapters per Book";
 "KINDLE_UNLIMITED" = "No Limit";
 "KINDLE_GENERAL" = "General";
-"KINDLE_GENERAL_FOOTER" = "Exports larger than one mail are split into several books. Gmail allows 25 MB per mail after encoding.";
+"KINDLE_GENERAL_FOOTER" = "Books within the limit are mailed to your Kindle; larger ones are not split but exported as complete EPUB files that you can save to Files in Send Jobs and import by hand. Gmail allows 25 MB per mail after encoding.";
 "KINDLE_CONTENT_TYPE" = "Content Type";
 "KINDLE_CONTENT_AUTO" = "Detect Automatically";
 "KINDLE_MAX_MAIL_SIZE" = "Mail Size Limit";
 "KINDLE_NOTIFY" = "Notify When Done";
 "KINDLE_HELP_TITLE" = "Getting Started";
-"KINDLE_HELP" = "1. For Gmail, turn on two-step verification in your Google account and create an app password for the field above.\n2. On Amazon, add the sender address to the approved list under Manage Your Content and Devices → Preferences → Personal Document Settings.\n3. Enter your Kindle address and tap Test Connection.\n4. After downloading chapters, choose Send to Kindle in the series or the library menu. Sending runs in the background; see Send Jobs.";
+"KINDLE_HELP" = "1. For Gmail, turn on two-step verification in your Google account and create an app password for the field above.\n2. On Amazon, add the sender address to the approved list under Manage Your Content and Devices → Preferences → Personal Document Settings.\n3. Enter your Kindle address and tap Test Connection.\n4. After downloading chapters, choose Send to Kindle in the series or the library menu. Sending runs in the background; see Send Jobs.\n5. Books larger than the mail limit are exported as complete EPUB files: tap Save to Files in Send Jobs, then upload them with Amazon's Send to Kindle website or desktop app.";
 
 /* Errors */
 "KINDLE_ERROR_NO_KINDLE_ADDRESS" = "The Kindle address is missing.";
@@ -126,6 +126,18 @@
 "KINDLE_ERROR_REJECTED" = "The mail server refused (%1$ld): %2$@";
 "KINDLE_ERROR_PROTOCOL" = "Unexpected reply from the mail server: %@";
 "KINDLE_ERROR_NO_PAGES" = "The downloaded chapters contain no usable pages.";
-"KINDLE_ERROR_BOOK_TOO_LARGE" = "A single page is too large to fit in one mail.";
 "KINDLE_ERROR_NOT_DOWNLOADED" = "The downloads of these chapters were not found; they may have been removed.";
 "KINDLE_ERROR_INTERRUPTED" = "The job was interrupted when the app quit. You can retry it.";
+
+/* Exported books */
+"KINDLE_QUEUED_EXPORT_ONLY" = "Queued: %1$@ (%2$ld chapters). No mail account is set up, so the book will be exported as an EPUB file.";
+"KINDLE_EXPORTED" = "Exported: %@. It is larger than the mail limit; save it to Files in Send Jobs and import it by hand.";
+"KINDLE_EXPORTED_TITLE" = "Book Exported";
+"KINDLE_EXPORTED_BODY" = "%@ is larger than the mail limit and was exported as an EPUB file. Open Send Jobs to save it to Files and import it to your Kindle.";
+"KINDLE_EXPORT_FILE_MISSING" = "The exported file no longer exists. Send the chapters again.";
+"KINDLE_STATUS_EXPORTED" = "Exported (larger than the mail limit, import by hand)";
+"KINDLE_STATUS_EXPORTED_MIXED" = "Sent %1$ld, exported %2$ld (import by hand)";
+"KINDLE_PART_EXPORTED_TOO_LARGE" = "Larger than the mail limit, so it was not mailed. Save it to Files and import it by hand.";
+"KINDLE_PART_EXPORTED_NO_MAIL" = "No mail account is set up, so it was exported. Save it to Files and import it by hand.";
+"KINDLE_SAVE_TO_FILES" = "Save to Files";
+"KINDLE_MANUAL_IMPORT_HINT" = "Books larger than the mail limit are not split but exported as one complete EPUB. Tap Save to Files to keep it in Files or iCloud Drive, then upload it with Amazon's Send to Kindle website or desktop app. Exported files are kept for 7 days and deleted with the job.";

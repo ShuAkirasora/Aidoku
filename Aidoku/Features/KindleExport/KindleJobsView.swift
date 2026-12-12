@@ -18,7 +18,7 @@ struct KindleJobsView: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(center.jobs) { job in
-                KindleJobRow(job: job)
+                KindleJobRow(job: job, center: center)
                     .contextMenu { menu(for: job) }
                     .swipeActions {
                         Button(role: .destructive) {
@@ -32,7 +32,7 @@ struct KindleJobsView: View {
                             } label: {
                                 Label(KindleL10n.string("KINDLE_CANCEL"), systemImage: "xmark")
                             }
-                        } else if job.status != .completed {
+                        } else if !job.status.isSuccess {
                             Button {
                                 center.retry(job)
                             } label: {
@@ -41,6 +41,16 @@ struct KindleJobsView: View {
                             .tint(.blue)
                         }
                     }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if center.jobs.contains(where: { !$0.exportedParts.isEmpty }) {
+                Text(KindleL10n.string("KINDLE_MANUAL_IMPORT_HINT"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.bar)
             }
         }
         .navigationTitle(KindleL10n.string("KINDLE_JOBS"))
@@ -63,7 +73,19 @@ struct KindleJobsView: View {
                 Label(KindleL10n.string("KINDLE_CANCEL"), systemImage: "xmark.circle")
             }
         } else {
-            if job.status != .completed {
+            ForEach(Array(job.exportedParts.enumerated()), id: \.offset) { _, part in
+                Button {
+                    center.saveToFiles(job, part: part)
+                } label: {
+                    Label(
+                        job.exportedParts.count > 1
+                            ? "\(KindleL10n.string("KINDLE_SAVE_TO_FILES")): \(part.title)"
+                            : KindleL10n.string("KINDLE_SAVE_TO_FILES"),
+                        systemImage: "square.and.arrow.down"
+                    )
+                }
+            }
+            if !job.status.isSuccess {
                 Button {
                     center.retry(job)
                 } label: {
@@ -91,6 +113,7 @@ struct KindleJobsView: View {
 
 private struct KindleJobRow: View {
     let job: KindleExportJob
+    @ObservedObject var center: KindleExportCenter
 
     private var statusText: String {
         switch job.status {
@@ -100,6 +123,7 @@ private struct KindleJobRow: View {
             case .sending: sendingText
             case .waitingToRetry: KindleL10n.string("KINDLE_STATUS_WAITING_RETRY")
             case .completed: KindleL10n.format("KINDLE_STATUS_COMPLETED", job.parts.count)
+            case .exported: exportedText
             case .failed: KindleL10n.string("KINDLE_STATUS_FAILED")
             case .cancelled: KindleL10n.string("KINDLE_STATUS_CANCELLED")
         }
@@ -112,6 +136,14 @@ private struct KindleJobRow: View {
         return KindleL10n.string("KINDLE_STATUS_SENDING")
     }
 
+    private var exportedText: String {
+        let sent = job.parts.filter(\.sent).count
+        if sent > 0 {
+            return KindleL10n.format("KINDLE_STATUS_EXPORTED_MIXED", sent, job.exportedParts.count)
+        }
+        return KindleL10n.string("KINDLE_STATUS_EXPORTED")
+    }
+
     private var details: String {
         var items = [KindleL10n.format("KINDLE_CHAPTER_COUNT", job.chapters.count)]
         if let kind = job.kind {
@@ -119,9 +151,18 @@ private struct KindleJobRow: View {
         }
         let bytes = job.parts.reduce(0) { $0 + $1.bytes }
         if bytes > 0 {
-            items.append(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
+            items.append(Self.size(bytes))
         }
         return items.joined(separator: " · ")
+    }
+
+    private static func size(_ bytes: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+
+    /// Whether the per-book list is worth showing.
+    private var showsParts: Bool {
+        !job.status.isActive && (job.parts.count > 1 || !job.exportedParts.isEmpty)
     }
 
     var body: some View {
@@ -131,11 +172,12 @@ private struct KindleJobRow: View {
                 .lineLimit(2)
             HStack {
                 Text(statusText)
+                    .foregroundStyle(job.status == .exported ? Color.orange : Color.secondary)
                 Spacer()
                 Text(details)
+                    .foregroundStyle(.secondary)
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
             if job.status.isActive && job.status != .queued {
                 ProgressView(value: min(1, max(0, job.progress)))
             }
@@ -149,14 +191,45 @@ private struct KindleJobRow: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
-            if job.parts.count > 1 && !job.status.isActive {
+            if showsParts {
                 ForEach(Array(job.parts.enumerated()), id: \.offset) { _, part in
-                    Label(part.title, systemImage: part.sent ? "checkmark.circle" : "circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    partRow(part)
                 }
             }
         }
         .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func partRow(_ part: KindleExportPart) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label {
+                Text("\(part.title) · \(Self.size(part.bytes))")
+            } icon: {
+                Image(systemName: part.sent ? "checkmark.circle" : part.isExported ? "doc.zipper" : "circle")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            if part.isExported {
+                Text(KindleL10n.string(
+                    part.exportReason == .mailNotConfigured ? "KINDLE_PART_EXPORTED_NO_MAIL" : "KINDLE_PART_EXPORTED_TOO_LARGE"
+                ))
+                .font(.caption)
+                .foregroundStyle(.orange)
+                if center.exportedFile(job, part: part) != nil {
+                    Button {
+                        center.saveToFiles(job, part: part)
+                    } label: {
+                        Label(KindleL10n.string("KINDLE_SAVE_TO_FILES"), systemImage: "square.and.arrow.down")
+                            .font(.subheadline)
+                    }
+                    .buttonStyle(.bordered)
+                } else {
+                    Text(KindleL10n.string("KINDLE_EXPORT_FILE_MISSING"))
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
     }
 }

@@ -285,13 +285,17 @@ struct KindleDownloadFixture {
         }
     }
 
-    func addNovelChapter(_ key: String, text: String, illustration: Bool = false) throws {
+    func addNovelChapter(_ key: String, text: String, illustration: Bool = false, noisyIllustrations: Int = 0) throws {
         let directory = chapterDirectory(key)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data(text.utf8).write(to: directory.appendingPathComponent("001.txt"))
         if illustration {
             let image = KindleTestSupport.colorPage(width: 400, height: 600)
             try KindleTestSupport.encode(image, type: .png).write(to: directory.appendingPathComponent("002.png"))
+        }
+        for index in 0..<noisyIllustrations {
+            let image = KindleTestSupport.noisePage(width: 600, height: 900, seed: UInt64(index + 7))
+            try KindleTestSupport.encode(image, type: .png).write(to: directory.appendingPathComponent(String(format: "%03d.png", index + 10)))
         }
     }
 
@@ -324,8 +328,8 @@ private func sampleProse(_ chapter: Int) -> String {
         FileManager.default.temporaryDirectory.appendingPathComponent("kindle-work-\(UUID().uuidString)", isDirectory: true)
     }
 
-    @Test("Large comics are split into books that each fit one mail")
-    func comicSplit() async throws {
+    @Test("A comic export is one complete book, even when it is larger than a mail")
+    func comicIsOneBook() async throws {
         let fixture = try KindleDownloadFixture()
         defer { fixture.remove() }
         var chapters: [KindleExportChapter] = []
@@ -335,31 +339,67 @@ private func sampleProse(_ chapter: Int) -> String {
         }
         let work = workDirectory()
         defer { try? FileManager.default.removeItem(at: work) }
-
-        // measure the whole export first, then allow about 60% of it per mail
-        let whole = try await KindleBookAssembler(workDirectory: work.appendingPathComponent("whole"), options: KindleExportOptions())
-            .buildComic(try input(fixture, chapters: chapters))
-        #expect(whole.count == 1)
-        let total = try #require(whole.first).bytes
         var options = KindleExportOptions()
-        options.maxMailBytes = Int(Double(total) * 0.6 * KindleVolumePlanner.encodingFactor) + 64 * 1024
-        let assembler = KindleBookAssembler(workDirectory: work.appendingPathComponent("split"), options: options)
-        let books = try await assembler.buildComic(try input(fixture, chapters: chapters))
+        // a mail limit far below the size of the book
+        options.maxMailBytes = 200_000
+        let books = try await KindleBookAssembler(workDirectory: work, options: options)
+            .buildComic(try input(fixture, chapters: chapters))
 
-        #expect(books.count >= 2)
-        for (index, book) in books.enumerated() {
-            #expect(book.bytes <= options.bookBudget)
-            #expect(book.title.hasSuffix("(\(index + 1)/\(books.count))"))
-            #expect(try KindleTestSupport.malformedEntries(book.url).isEmpty)
-            let opf = try KindleTestSupport.string(book.url, "OEBPS/content.opf")
-            #expect(opf.contains("<meta name=\"book-type\" content=\"comic\"/>"))
-            #expect(opf.contains("page-progression-direction=\"rtl\""))
+        #expect(books.count == 1)
+        let book = try #require(books.first)
+        #expect(book.bytes > options.bookBudget)
+        let range = String(format: KindleL10n.string("KINDLE_RANGE"), "1", "4", KindleL10n.string("KINDLE_UNIT_COMIC"))
+        #expect(book.title == "测试作品 \(range)")
+        #expect(try KindleTestSupport.malformedEntries(book.url).isEmpty)
+        let opf = try KindleTestSupport.string(book.url, "OEBPS/content.opf")
+        #expect(opf.contains("<meta name=\"book-type\" content=\"comic\"/>"))
+        #expect(opf.contains("page-progression-direction=\"rtl\""))
+        // all 12 pages are there, once
+        #expect(try KindleTestSupport.entries(book.url).filter { $0.hasPrefix("OEBPS/Text/p") }.count == 12)
+        // the 400×600 noise pages were not enlarged; the page is still shown full screen
+        let page = try KindleTestSupport.string(book.url, "OEBPS/Text/p00001.xhtml")
+        #expect(page.contains("left:0px; top:0px; width:1264px; height:1680px;"))
+    }
+
+    @Test("A novel volume is not cut to fit a mail; only source volumes and the chapter limit split books")
+    func novelNotCutByMailSize() async throws {
+        let fixture = try KindleDownloadFixture()
+        defer { fixture.remove() }
+        var chapters: [KindleExportChapter] = []
+        for number in 1...5 {
+            try fixture.addNovelChapter("n\(number)", text: sampleProse(number), noisyIllustrations: number == 1 ? 2 : 0)
+            chapters.append(KindleExportChapter(key: "n\(number)", title: nil, chapterNumber: Float(number), volumeNumber: 1))
         }
-        // all 12 pages are there, in order, once
-        let pageCount = try books.reduce(0) { count, book in
-            count + (try KindleTestSupport.entries(book.url)).filter { $0.hasPrefix("OEBPS/Text/p") }.count
-        }
-        #expect(pageCount == 12)
+        let work = workDirectory()
+        defer { try? FileManager.default.removeItem(at: work) }
+        var options = KindleExportOptions()
+        options.maxMailBytes = 150_000
+        let books = try await KindleBookAssembler(workDirectory: work.appendingPathComponent("a"), options: options)
+            .buildNovel(try input(fixture, chapters: chapters))
+        #expect(books.count == 1)
+        #expect(try #require(books.first).bytes > options.bookBudget)
+
+        // the chapter limit the user set still applies
+        options.maxChaptersPerBook = 2
+        options.splitBySourceVolume = false
+        let limited = try await KindleBookAssembler(workDirectory: work.appendingPathComponent("b"), options: options)
+            .buildNovel(try input(fixture, chapters: chapters))
+        #expect(limited.count == 3)
+    }
+
+    @Test("Small comic pages fill the fixed-layout viewport")
+    func smallPageFillsViewport() {
+        let book = FixedLayoutBook(
+            metadata: EPUBMetadata(identifier: "urn:uuid:x", title: "t", language: "ja"),
+            rightToLeft: true,
+            device: .colorsoftSignature,
+            cover: nil,
+            chapters: []
+        )
+        let page = FixedLayoutPage(file: URL(fileURLWithPath: "/tmp/x.jpg"), width: 711, height: 945)
+        let xhtml = FixedLayoutEPUBBuilder.pageXHTML(title: "p", image: "../Images/p.jpg", page: page, book: book, lang: "ja")
+        #expect(xhtml.contains("left:0px; top:0px; width:1264px; height:1680px;"))
+        #expect(xhtml.contains("<meta name=\"viewport\" content=\"width=1264, height=1680\"/>"))
     }
 
     @Test("Novels become one book per source volume with illustrations")
@@ -408,7 +448,14 @@ private func sampleProse(_ chapter: Int) -> String {
         let server: MockSMTPServer
         let manager: KindleExportManager
 
-        init(behavior: MockSMTPServer.Behavior = .init(), options: KindleExportOptions = .init(), password: String = "app-password") throws {
+        enum MailSetup { case configured, missing, invalidAddress }
+
+        init(
+            behavior: MockSMTPServer.Behavior = .init(),
+            options: KindleExportOptions = .init(),
+            password: String = "app-password",
+            mail: MailSetup = .configured
+        ) throws {
             fixture = try KindleDownloadFixture()
             state = FileManager.default.temporaryDirectory.appendingPathComponent("kindle-state-\(UUID().uuidString)", isDirectory: true)
             work = FileManager.default.temporaryDirectory.appendingPathComponent("kindle-jobs-\(UUID().uuidString)", isDirectory: true)
@@ -422,7 +469,13 @@ private func sampleProse(_ chapter: Int) -> String {
                 workRoot: work,
                 downloadsRoot: fixture.root,
                 options: { options },
-                mailConfiguration: { configuration },
+                mailConfiguration: {
+                    switch mail {
+                        case .configured: return configuration
+                        case .missing: throw KindleMailConfiguration.Problem.missingPassword
+                        case .invalidAddress: throw KindleMailConfiguration.Problem.invalidAddress("someone@kindle")
+                    }
+                },
                 mailFactory: server.factory,
                 retryDelayUnit: 1_000_000 // milliseconds
             )
@@ -458,7 +511,10 @@ private func sampleProse(_ chapter: Int) -> String {
         let done = try #require(await env.manager.jobs.first { $0.id == job.id })
         #expect(done.status == .completed)
         #expect(done.detectedKind == .comic)
-        #expect(done.parts.count == 1 && done.allPartsSent)
+        #expect(done.parts.count == 1 && done.allPartsDelivered)
+        #expect(done.parts.first?.delivery == .mail)
+        #expect(done.parts.first?.sent == true)
+        #expect(done.exportedParts.isEmpty)
         #expect(done.skippedChapters.count == 1)
         #expect(!FileManager.default.fileExists(atPath: env.work.appendingPathComponent(job.id.uuidString).path))
 
@@ -570,4 +626,149 @@ private func sampleProse(_ chapter: Int) -> String {
         let cancelled = try #require(await env.manager.jobs.first { $0.id == job.id })
         #expect(cancelled.status == .cancelled)
     }
+
+    @Test("A book larger than the mail limit is exported as a file instead of mailed")
+    func oversizedBookIsExported() async throws {
+        var options = KindleExportOptions()
+        options.maxMailBytes = 150_000
+        let env = try Environment(options: options)
+        defer { env.cleanUp() }
+        for number in 1...2 {
+            try env.fixture.addComicChapter("c\(number)", pages: 3, noise: true, seed: UInt64(number))
+        }
+        let job = await env.manager.enqueue(env.job(["c1", "c2"]))
+        await env.manager.waitUntilIdle()
+
+        let done = try #require(await env.manager.jobs.first { $0.id == job.id })
+        #expect(done.status == .exported)
+        #expect(done.status.isSuccess)
+        #expect(done.errorMessage == nil)
+        #expect(done.parts.count == 1)
+        let part = try #require(done.parts.first)
+        #expect(part.delivery == .file)
+        #expect(part.exportReason == .tooLarge)
+        #expect(!part.sent)
+        #expect(part.bytes > options.bookBudget)
+        // no mail was attempted
+        #expect(env.server.connections == 0)
+
+        // the complete book stays on disk, outside the work folder, with a readable name
+        let url = try #require(env.manager.exportedFileURL(job: job.id, part: part))
+        #expect(url.lastPathComponent == KindleBookNaming.fileName(part.title))
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        #expect((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) == part.bytes)
+        #expect(try KindleTestSupport.malformedEntries(url).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: env.work.appendingPathComponent(job.id.uuidString).path))
+
+        // it survives a relaunch and the stale-file cleanup of a young job
+        let reloaded = KindleExportManager(stateDirectory: env.state, workRoot: env.work, downloadsRoot: env.fixture.root)
+        await reloaded.load()
+        #expect(await reloaded.jobs.first?.status == .exported)
+        #expect(FileManager.default.fileExists(atPath: url.path))
+
+        // deleting the job deletes the file
+        await env.manager.remove(job.id)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test("Exported files are removed with their job after the retention period")
+    func exportRetention() async throws {
+        let env = try Environment(mail: .missing)
+        defer { env.cleanUp() }
+        try env.fixture.addComicChapter("c1", pages: 1)
+        let job = await env.manager.enqueue(env.job(["c1"]))
+        await env.manager.waitUntilIdle()
+        let part = try #require(await env.manager.jobs.first?.parts.first)
+        let url = try #require(env.manager.exportedFileURL(job: job.id, part: part))
+        // kept while the job is young
+        await env.manager.cleanupStale()
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        // gone once the job has expired
+        await env.manager.cleanupStale(now: Date().addingTimeInterval(KindleExportManager.retentionInterval + 60))
+        #expect(await env.manager.jobs.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test("Without a mail account books are still exported")
+    func exportWithoutMailAccount() async throws {
+        let env = try Environment(mail: .missing)
+        defer { env.cleanUp() }
+        try env.fixture.addComicChapter("c1", pages: 1)
+        let job = await env.manager.enqueue(env.job(["c1"]))
+        await env.manager.waitUntilIdle()
+        let done = try #require(await env.manager.jobs.first { $0.id == job.id })
+        #expect(done.status == .exported)
+        let part = try #require(done.parts.first)
+        // small enough for a mail, but there is no account
+        #expect(part.delivery == .mail)
+        #expect(part.exportReason == .mailNotConfigured)
+        #expect(env.server.connections == 0)
+        let url = try #require(env.manager.exportedFileURL(job: job.id, part: part))
+        #expect(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test("A wrong Kindle address is an error, not a silent export")
+    func invalidAddressFails() async throws {
+        let env = try Environment(mail: .invalidAddress)
+        defer { env.cleanUp() }
+        try env.fixture.addComicChapter("c1", pages: 1)
+        let job = await env.manager.enqueue(env.job(["c1"]))
+        await env.manager.waitUntilIdle()
+        let done = try #require(await env.manager.jobs.first { $0.id == job.id })
+        #expect(done.status == .failed)
+        #expect(done.exportedParts.isEmpty)
+    }
+
+    @Test("Volumes within the limit are mailed, bigger ones exported, in the same job")
+    func mixedDelivery() async throws {
+        // measure the two volumes first
+        let probe = try Environment()
+        defer { probe.cleanUp() }
+        try probe.fixture.addNovelChapter("n1", text: sampleProse(1), noisyIllustrations: 2)
+        try probe.fixture.addNovelChapter("n2", text: sampleProse(2))
+        let chapters = [
+            KindleExportChapter(key: "n1", title: nil, chapterNumber: 1, volumeNumber: 1),
+            KindleExportChapter(key: "n2", title: nil, chapterNumber: 2, volumeNumber: 2)
+        ]
+        let measured = try await KindleBookAssembler(
+            workDirectory: probe.work.appendingPathComponent("measure"), options: KindleExportOptions()
+        ).buildNovel(KindleAssemblyInput(
+            title: "测试作品",
+            seriesID: "x",
+            chapters: try chapters.map { ($0, try KindlePageReader.read(chapterAt: probe.fixture.chapterDirectory($0.key))) }
+        ))
+        #expect(measured.count == 2)
+        let large = measured[0].bytes
+        let small = measured[1].bytes
+        #expect(large > small * 2)
+
+        // a mail limit between the two
+        var options = KindleExportOptions()
+        options.maxMailBytes = (small + large) / 2 * 78 / 57 + 64 * 1024
+        #expect(options.bookBudget > small && options.bookBudget < large)
+        let env = try Environment(options: options)
+        defer { env.cleanUp() }
+        try env.fixture.addNovelChapter("n1", text: sampleProse(1), noisyIllustrations: 2)
+        try env.fixture.addNovelChapter("n2", text: sampleProse(2))
+        var job = env.job([])
+        job.chapters = chapters
+        let queued = await env.manager.enqueue(job)
+        await env.manager.waitUntilIdle()
+
+        let done = try #require(await env.manager.jobs.first { $0.id == queued.id })
+        #expect(done.status == .exported)
+        #expect(done.parts.count == 2)
+        #expect(done.parts[0].isExported && done.parts[0].exportReason == .tooLarge)
+        #expect(done.parts[1].sent && !done.parts[1].isExported)
+        #expect(env.server.messages.count == 1)
+    }
+
+    @Test("Jobs saved by the previous version still load")
+    func decodesOldParts() throws {
+        let json = #"{"title":"书 第1卷","fileName":"01-书.epub","bytes":1234,"sent":true}"#
+        let part = try JSONDecoder().decode(KindleExportPart.self, from: Data(json.utf8))
+        #expect(part.delivery == .mail)
+        #expect(part.sent && part.isDelivered && !part.isExported)
+    }
+
 }

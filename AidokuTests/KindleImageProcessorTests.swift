@@ -16,8 +16,8 @@ import UniformTypeIdentifiers
 
     @Test("Grey page becomes an 8-bit greyscale JPEG padded to the screen")
     func grayPage() throws {
-        // stored as an RGB JPEG, like most scans
-        let data = KindleTestSupport.encode(KindleTestSupport.grayPage(), type: .jpeg)
+        // stored as an RGB JPEG, like most scans; larger than the screen, so scaled down to it
+        let data = KindleTestSupport.encode(KindleTestSupport.grayPage(width: 1800, height: 2600), type: .jpeg)
         let result = try KindleImageProcessor.process(data: data, options: comic)
         #expect(result.count == 1)
         let page = try #require(result.first)
@@ -69,7 +69,9 @@ import UniformTypeIdentifiers
         #expect(abs(rect.width - 700) <= 16)
         #expect(abs(rect.height - 1100) <= 16)
 
-        // with cropping the content fills more of the screen than without
+        // with cropping the content fills more of the screen than without (compared at screen size)
+        var comic = comic
+        comic.allowUpscale = true
         var noCrop = comic
         noCrop.cropBorders = false
         let data = KindleTestSupport.encode(image, type: .png)
@@ -84,8 +86,9 @@ import UniformTypeIdentifiers
     @Test("Comic pages keep a white safe margin above and below the content")
     func verticalSafeMargin() throws {
         #expect(comic.verticalSafeMargin == 40)
+        #expect(!comic.allowUpscale)
         // the frame touches every edge of the source, as in a full-bleed scan
-        let data = KindleTestSupport.encode(KindleTestSupport.grayPage(width: 900, height: 1300), type: .png)
+        let data = KindleTestSupport.encode(KindleTestSupport.grayPage(width: 1350, height: 1950), type: .png)
         let page = try #require(try KindleImageProcessor.process(data: data, options: comic).first)
         #expect(page.width == 1264 && page.height == 1680)
         // height-limited fit into 1264×1600, centred: rows 0..<40 and 1640..<1680 stay white
@@ -94,11 +97,11 @@ import UniformTypeIdentifiers
                 #expect(KindleTestSupport.pixel(page.data, x: x, y: y).0 > 235, "x \(x) y \(y)")
             }
             // the frame lines are still drawn, just inside the margin
-            #expect(KindleTestSupport.pixel(page.data, x: x, y: 43).0 < 100, "top frame at x \(x)")
-            #expect(KindleTestSupport.pixel(page.data, x: x, y: 1636).0 < 100, "bottom frame at x \(x)")
+            #expect(KindleTestSupport.pixel(page.data, x: x, y: 42).0 < 100, "top frame at x \(x)")
+            #expect(KindleTestSupport.pixel(page.data, x: x, y: 1637).0 < 100, "bottom frame at x \(x)")
         }
-        // the aspect ratio is kept: 900×1300 scaled by 1600/1300 → 1108 wide
-        let leftFrame = KindleTestSupport.pixel(page.data, x: 81, y: 840)
+        // the aspect ratio is kept: 1350×1950 scaled by 1600/1950 → 1108 wide
+        let leftFrame = KindleTestSupport.pixel(page.data, x: 80, y: 840)
         let outside = KindleTestSupport.pixel(page.data, x: 70, y: 840)
         #expect(leftFrame.0 < 100)
         #expect(outside.0 > 235)
@@ -108,6 +111,36 @@ import UniformTypeIdentifiers
         unpadded.padToTarget = false
         let fitted = try #require(try KindleImageProcessor.process(data: data, options: unpadded).first)
         #expect(fitted.height == 1680)
+    }
+
+    @Test("Small pages are not enlarged: a smaller canvas of the screen's shape with the margin scaled along")
+    func smallPageNotUpscaled() throws {
+        // 600×900 is smaller than the 1264×1600 content box: scale would be 1600/900 ≈ 1.78
+        let data = KindleTestSupport.encode(KindleTestSupport.grayPage(width: 600, height: 900), type: .png)
+        // no border cropping, so the picture keeps exactly 600×900 (cropping has its own test)
+        var options = comic
+        options.cropBorders = false
+        #expect(!options.allowUpscale)
+        let page = try #require(try KindleImageProcessor.process(data: data, options: options).first)
+        let scale: Double = 1600 / 900
+        #expect(page.width == Int((1264 / scale).rounded()))
+        #expect(page.height == Int((1680 / scale).rounded()))
+        // same shape as the screen, so the reader fills the screen without borders
+        #expect(abs(Double(page.width) / Double(page.height) - 1264 / Double(1680)) < 0.002)
+        // the picture is kept at its own size (900 rows) and the margin shrinks with the canvas (40 / 1.78 ≈ 22)
+        let margin = 40 / scale
+        #expect(abs(Double(page.height) - 900 - 2 * margin) <= 1)
+        for y in [1, 10, 16, page.height - 16, page.height - 2] {
+            #expect(KindleTestSupport.pixel(page.data, x: page.width / 2, y: y).0 > 235, "row \(y)")
+        }
+        #expect(KindleTestSupport.pixel(page.data, x: page.width / 2, y: Int(margin.rounded()) + 2).0 < 100)
+
+        // a smaller file than the enlarged page would be
+        var upscaled = options
+        upscaled.allowUpscale = true
+        let big = try #require(try KindleImageProcessor.process(data: data, options: upscaled).first)
+        #expect(big.width == 1264 && big.height == 1680)
+        #expect(page.data.count < big.data.count)
     }
 
     @Test("Safe margin scales with the device height")
