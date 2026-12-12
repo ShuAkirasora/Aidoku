@@ -173,6 +173,16 @@ enum Settings {
                     inlineTitle: true,
                     icon: .system(name: "arrow.down.circle.fill", color: "blue", inset: 6)
                 ))
+            ),
+            // LOCAL PATCH: kindle — Send to Kindle settings and jobs
+            .init(
+                key: "Kindle",
+                title: "Kindle",
+                value: .page(.init(
+                    items: [],
+                    inlineTitle: true,
+                    icon: .system(name: "paperplane.fill", color: "orange", inset: 6)
+                ))
             )
         ])))
     ]

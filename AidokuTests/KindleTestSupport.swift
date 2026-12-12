@@ -64,6 +64,26 @@ enum KindleTestSupport {
         }
     }
 
+    /// A colour page of random noise: compresses badly, so books get big quickly.
+    static func noisePage(width: Int = 400, height: Int = 600, seed: UInt64) -> CGImage {
+        var state = seed &* 6364136223846793005 &+ 1442695040888963407
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        for index in stride(from: 0, to: bytes.count, by: 4) {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            bytes[index] = UInt8(truncatingIfNeeded: state >> 24)
+            bytes[index + 1] = UInt8(truncatingIfNeeded: state >> 32)
+            bytes[index + 2] = UInt8(truncatingIfNeeded: state >> 40)
+            bytes[index + 3] = 255
+        }
+        let provider = CGDataProvider(data: Data(bytes) as CFData)!
+        return CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        )!
+    }
+
     static func encode(_ image: CGImage, type: UTType, quality: Double = 0.9) -> Data {
         let data = NSMutableData()
         let destination = CGImageDestinationCreateWithData(data as CFMutableData, type.identifier as CFString, 1, nil)!

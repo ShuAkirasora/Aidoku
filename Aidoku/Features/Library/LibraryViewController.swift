@@ -1476,6 +1476,14 @@ extension LibraryViewController {
                 })
             }
 
+            // LOCAL PATCH: kindle
+            actions.append(UIAction(
+                title: KindleL10n.string("KINDLE_SEND_ALL_DOWNLOADED"),
+                image: UIImage(systemName: "paperplane")
+            ) { _ in
+                KindleExportCenter.shared.sendAllDownloaded(manga: mangaInfo.map { $0.toManga().toNew() })
+            })
+
             actions.append(UIAction(
                 title: NSLocalizedString("MIGRATE"),
                 image: UIImage(systemName: "arrow.left.arrow.right")

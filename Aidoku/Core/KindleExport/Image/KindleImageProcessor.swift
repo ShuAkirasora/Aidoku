@@ -42,13 +42,21 @@ struct KindleImageOptions: Sendable {
     var grayQuality: Double = 0.8
     /// Width / height ratio from which a page counts as a double-page spread.
     var wideRatio: Double = 1.2
+    /// White space kept above and below the drawn page (pixels, only with `padToTarget`).
+    /// Kindle firmware draws its own chrome over and hides a few dozen pixels at the screen edges
+    /// of fixed-layout books, so panel borders that touch the edge would be cut off.
+    var verticalSafeMargin: Double = 0
+
+    /// Default top / bottom safe margin of fixed-layout comic pages (≈2.4% of a 1680px screen).
+    static let comicVerticalSafeMargin: Double = 40
 
     /// Defaults for fixed-layout comic pages.
     static func comic(device: KindleDevicePreset, rightToLeft: Bool) -> KindleImageOptions {
         KindleImageOptions(
             targetSize: device.size,
             colorMode: device.isColor ? .auto : .grayscale,
-            rightToLeft: rightToLeft
+            rightToLeft: rightToLeft,
+            verticalSafeMargin: (comicVerticalSafeMargin * device.size.height / 1680).rounded()
         )
     }
 
@@ -191,7 +199,8 @@ enum KindleImageProcessor {
         let sourceWidth = Double(rotate ? image.height : image.width)
         let sourceHeight = Double(rotate ? image.width : image.height)
         let target = options.targetSize
-        var scale = min(target.width / sourceWidth, target.height / sourceHeight)
+        let margin = options.padToTarget ? max(0, min(options.verticalSafeMargin, target.height / 4)) : 0
+        var scale = min(target.width / sourceWidth, (target.height - 2 * margin) / sourceHeight)
         if !options.allowUpscale {
             scale = min(scale, 1)
         }

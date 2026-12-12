@@ -367,6 +367,8 @@ extension SettingsView {
             BackupsView().environmentObject(path)
         } else if key == "Downloads" {
             DownloadsView().environmentObject(path)
+        } else if key == "Kindle" { // LOCAL PATCH: kindle
+            KindleSettingsView()
         }
     }
 

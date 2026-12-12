@@ -75,11 +75,46 @@ import UniformTypeIdentifiers
         let data = KindleTestSupport.encode(image, type: .png)
         let cropped = try #require(try KindleImageProcessor.process(data: data, options: comic).first)
         let uncropped = try #require(try KindleImageProcessor.process(data: data, options: noCrop).first)
-        // the frame line is near the edge only when cropped
-        let edgeCropped = KindleTestSupport.pixel(cropped.data, x: 632, y: 12)
-        let edgeUncropped = KindleTestSupport.pixel(uncropped.data, x: 632, y: 12)
-        #expect(edgeUncropped.0 > 240)
-        #expect(edgeCropped.0 < 200)
+        // the frame line sits just inside the 40px safe margin only when cropped
+        let firstDark = stride(from: 0, to: 120, by: 2).first { KindleTestSupport.pixel(cropped.data, x: 632, y: $0).0 < 200 }
+        #expect(firstDark.map { (40...70).contains($0) } == true, "first dark row \(String(describing: firstDark))")
+        #expect(KindleTestSupport.pixel(uncropped.data, x: 632, y: 60).0 > 240)
+    }
+
+    @Test("Comic pages keep a white safe margin above and below the content")
+    func verticalSafeMargin() throws {
+        #expect(comic.verticalSafeMargin == 40)
+        // the frame touches every edge of the source, as in a full-bleed scan
+        let data = KindleTestSupport.encode(KindleTestSupport.grayPage(width: 900, height: 1300), type: .png)
+        let page = try #require(try KindleImageProcessor.process(data: data, options: comic).first)
+        #expect(page.width == 1264 && page.height == 1680)
+        // height-limited fit into 1264×1600, centred: rows 0..<40 and 1640..<1680 stay white
+        for x in [300, 632, 960] {
+            for y in [2, 20, 34, 1646, 1660, 1677] {
+                #expect(KindleTestSupport.pixel(page.data, x: x, y: y).0 > 235, "x \(x) y \(y)")
+            }
+            // the frame lines are still drawn, just inside the margin
+            #expect(KindleTestSupport.pixel(page.data, x: x, y: 43).0 < 100, "top frame at x \(x)")
+            #expect(KindleTestSupport.pixel(page.data, x: x, y: 1636).0 < 100, "bottom frame at x \(x)")
+        }
+        // the aspect ratio is kept: 900×1300 scaled by 1600/1300 → 1108 wide
+        let leftFrame = KindleTestSupport.pixel(page.data, x: 81, y: 840)
+        let outside = KindleTestSupport.pixel(page.data, x: 70, y: 840)
+        #expect(leftFrame.0 < 100)
+        #expect(outside.0 > 235)
+
+        // without padding (illustrations) no margin is added
+        var unpadded = comic
+        unpadded.padToTarget = false
+        let fitted = try #require(try KindleImageProcessor.process(data: data, options: unpadded).first)
+        #expect(fitted.height == 1680)
+    }
+
+    @Test("Safe margin scales with the device height")
+    func safeMarginPerDevice() {
+        #expect(KindleImageOptions.comic(device: .scribe, rightToLeft: true).verticalSafeMargin == 59)
+        #expect(KindleImageOptions.comic(device: .basic2022, rightToLeft: true).verticalSafeMargin == 34)
+        #expect(KindleImageOptions.illustration(device: .colorsoftSignature).verticalSafeMargin == 0)
     }
 
     @Test("Blank and nearly blank pages are not cropped")
