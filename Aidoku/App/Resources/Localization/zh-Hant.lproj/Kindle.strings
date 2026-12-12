@@ -1,0 +1,144 @@
+/* LOCAL PATCH: kindle — Send to Kindle */
+
+/* Actions */
+"KINDLE_SEND" = "發送到 Kindle";
+"KINDLE_SEND_ALL_DOWNLOADED" = "發送已下載章節到 Kindle";
+"KINDLE_QUEUED" = "已加入 Kindle 發送佇列：%1$@（%2$ld 章）";
+"KINDLE_QUEUED_SERIES" = "已將 %ld 部作品加入 Kindle 發送佇列";
+"KINDLE_NOTHING_DOWNLOADED" = "沒有已下載的章節。請先下載，再發送到 Kindle。";
+"KINDLE_NOT_CONFIGURED" = "Kindle 發送尚未設定";
+"KINDLE_NOT_CONFIGURED_HINT" = "請到「設定 → Kindle」填寫 Kindle 信箱和發件信箱。";
+"KINDLE_SENT" = "已發送到 Kindle：%@";
+"KINDLE_FAILED" = "發送到 Kindle 失敗：%@";
+"KINDLE_SENT_TITLE" = "已發送到 Kindle";
+"KINDLE_FAILED_TITLE" = "發送到 Kindle 失敗";
+"KINDLE_SENDING_TITLE" = "正在發送到 Kindle";
+
+/* Jobs */
+"KINDLE_JOBS" = "發送任務";
+"KINDLE_NO_JOBS" = "暫無發送任務。在作品詳情、章節長按選單或書架長按選單中選擇「發送到 Kindle」。";
+"KINDLE_ACTIVE_COUNT" = "%ld 個進行中";
+"KINDLE_CLEAR_FINISHED" = "清除已結束";
+"KINDLE_CANCEL" = "取消";
+"KINDLE_RETRY" = "重試";
+"KINDLE_DELETE" = "刪除";
+"KINDLE_RESEND_AS_COMIC" = "按漫畫重新發送";
+"KINDLE_RESEND_AS_NOVEL" = "按小說重新發送";
+"KINDLE_CHAPTER_COUNT" = "%ld 章";
+"KINDLE_KIND_COMIC" = "漫畫";
+"KINDLE_KIND_NOVEL" = "小說";
+"KINDLE_SKIPPED" = "%ld 章未找到下載內容，已跳過";
+"KINDLE_STATUS_QUEUED" = "等待中";
+"KINDLE_STATUS_PREPARING" = "讀取章節";
+"KINDLE_STATUS_BUILDING" = "生成電子書";
+"KINDLE_STATUS_SENDING" = "發送中";
+"KINDLE_STATUS_SENDING_PART" = "發送中（第 %1$ld/%2$ld 冊）";
+"KINDLE_STATUS_WAITING_RETRY" = "稍後重試";
+"KINDLE_STATUS_COMPLETED" = "已發送 %ld 冊";
+"KINDLE_STATUS_FAILED" = "失敗";
+"KINDLE_STATUS_CANCELLED" = "已取消";
+
+/* Book titles */
+"KINDLE_RANGE" = "第%1$@–%2$@%3$@";
+"KINDLE_RANGE_SINGLE" = "第%1$@%2$@";
+"KINDLE_UNIT_COMIC" = "話";
+"KINDLE_UNIT_NOVEL" = "章";
+"KINDLE_VOLUME_X" = "第%@卷";
+"KINDLE_VOLUME_RANGE" = "第%1$@–%2$@卷";
+"KINDLE_CONTINUED" = "（續）";
+
+/* Settings */
+"KINDLE_ADDRESS" = "Kindle 信箱";
+"KINDLE_ADDRESS_PLACEHOLDER" = "name@kindle.com";
+"KINDLE_ADDRESS_FOOTER" = "在亞馬遜「管理內容和裝置 → 偏好設定 → 個人文件設定」中可以找到這個地址。";
+"KINDLE_DEVICE" = "裝置";
+"KINDLE_ACCOUNT" = "發件信箱";
+"KINDLE_ACCOUNT_FOOTER" = "Gmail 需開啟兩步驗證並使用「應用程式專用密碼」，不能用登入密碼。密碼只儲存在本機鑰匙圈中。發件地址留空時使用使用者名稱。不設定發件信箱時，電子書一律匯出為檔案。";
+"KINDLE_SMTP_SERVICE" = "郵件服務";
+"KINDLE_SMTP_CUSTOM" = "自訂";
+"KINDLE_SMTP_HOST" = "SMTP 伺服器";
+"KINDLE_SMTP_PORT" = "連接埠";
+"KINDLE_SMTP_SECURITY" = "加密";
+"KINDLE_SMTP_USERNAME" = "使用者名稱（信箱地址）";
+"KINDLE_SMTP_PASSWORD" = "應用專用密碼";
+"KINDLE_PASSWORD_SAVED" = "密碼已儲存";
+"KINDLE_FROM_ADDRESS_PLACEHOLDER" = "發件地址（可選）";
+"KINDLE_TEST_CONNECTION" = "測試連線";
+"KINDLE_TEST_MAIL" = "發送測試郵件給自己";
+"KINDLE_TESTING" = "正在測試…";
+"KINDLE_TEST_OK" = "連線和登入成功";
+"KINDLE_TEST_MAIL_SENT" = "測試郵件已發送到 %@";
+"KINDLE_TEST_FOOTER" = "測試郵件發給發件信箱自己，不會發到 Kindle。";
+"KINDLE_TEST_MAIL_SUBJECT" = "Aidoku Kindle 發送測試";
+"KINDLE_TEST_MAIL_BODY" = "這是一封來自 Aidoku 的測試郵件。能收到它，說明發件設定正確。\n\n別忘了在亞馬遜「個人文件設定」裡把這個發件地址加入「已認可的發件人電子信箱列表」。";
+"KINDLE_COMICS" = "漫畫";
+"KINDLE_COMICS_FOOTER" = "頁面會自動去白邊、按螢幕等比縮放，上下保留安全留白；比螢幕小的圖片不放大，由 Kindle 顯示時鋪滿；黑白頁轉為灰階以減小體積。漫畫打包為一本完整的電子書。";
+"KINDLE_READING_DIRECTION" = "翻頁方向";
+"KINDLE_DIRECTION_AUTO" = "跟隨閱讀模式";
+"KINDLE_DIRECTION_RTL" = "從右到左";
+"KINDLE_DIRECTION_LTR" = "從左到右";
+"KINDLE_COLOR_MODE" = "顏色";
+"KINDLE_COLOR_AUTO" = "逐頁自動判斷";
+"KINDLE_COLOR_GRAY" = "全部灰階";
+"KINDLE_COLOR_COLOR" = "全部彩色";
+"KINDLE_COLOR_QUALITY" = "彩色頁品質：%ld%%";
+"KINDLE_CROP_BORDERS" = "自動去白邊";
+"KINDLE_WIDE_PAGES" = "跨頁";
+"KINDLE_WIDE_SPLIT" = "拆成兩頁";
+"KINDLE_WIDE_ROTATE" = "旋轉";
+"KINDLE_WIDE_KEEP" = "保持原樣";
+"KINDLE_NOVELS" = "小說";
+"KINDLE_NOVELS_FOOTER" = "小說生成可重排的 EPUB，字體、字號和行距由 Kindle 決定。直排為實驗功能。";
+"KINDLE_WRITING_MODE" = "排版方向";
+"KINDLE_WRITING_HORIZONTAL" = "橫排";
+"KINDLE_WRITING_VERTICAL" = "直排（實驗）";
+"KINDLE_PARAGRAPH_STYLE" = "段落";
+"KINDLE_PARAGRAPH_INDENT" = "首行縮排兩字";
+"KINDLE_PARAGRAPH_SPACED" = "段間空行";
+"KINDLE_DEDUPE_TITLE" = "去掉正文裡重複的章節標題";
+"KINDLE_PUNCTUATION_FIX" = "修正中文標點";
+"KINDLE_INFO_PAGE" = "書籍資訊頁";
+"KINDLE_TOC_PAGE" = "目錄頁";
+"KINDLE_FETCH_IMAGES" = "下載正文中的網路插圖";
+"KINDLE_SPLIT_VOLUMES" = "按源分卷，一卷一本";
+"KINDLE_MAX_CHAPTERS" = "每本最多章數";
+"KINDLE_UNLIMITED" = "不限";
+"KINDLE_GENERAL" = "通用";
+"KINDLE_GENERAL_FOOTER" = "不超過上限的電子書透過郵件發送到 Kindle；超過上限的不再拆分，而是匯出為完整的 EPUB 檔案，可在「發送任務」中儲存到檔案後手動匯入。Gmail 上限為 25 MB（按編碼後計算）。";
+"KINDLE_CONTENT_TYPE" = "內容類型";
+"KINDLE_CONTENT_AUTO" = "自動識別";
+"KINDLE_MAX_MAIL_SIZE" = "單封郵件上限";
+"KINDLE_NOTIFY" = "完成後通知";
+"KINDLE_HELP_TITLE" = "首次使用";
+"KINDLE_HELP" = "1. 發件信箱用 Gmail 時，先在 Google 帳號中開啟兩步驗證，再生成應用專用密碼填在上面。\n2. 在亞馬遜「管理內容和裝置 → 偏好設定 → 個人文件設定」中，把發件地址加入已認可的發件人列表。\n3. 填寫 Kindle 信箱，點「測試連線」。\n4. 章節下載後，在作品詳情或書架長按選單中選擇「發送到 Kindle」。發送在背景進行，可在「發送任務」中查看。\n5. 超過郵件上限的電子書會匯出為完整的 EPUB 檔案，在「發送任務」中點「儲存到檔案」，再透過亞馬遜 Send to Kindle 網頁或電腦應用程式上傳。";
+
+/* Errors */
+"KINDLE_ERROR_NO_KINDLE_ADDRESS" = "還沒有填寫 Kindle 信箱。";
+"KINDLE_ERROR_NO_ACCOUNT" = "還沒有填寫發件信箱。";
+"KINDLE_ERROR_NO_PASSWORD" = "還沒有填寫發件信箱的應用專用密碼。";
+"KINDLE_ERROR_INVALID_ADDRESS" = "信箱地址格式不正確：%@";
+"KINDLE_ERROR_AUTH" = "登入失敗。請確認使用者名稱正確，並使用應用專用密碼（不是信箱登入密碼）。";
+"KINDLE_ERROR_AUTH_UNSUPPORTED" = "郵件伺服器不支援密碼登入。";
+"KINDLE_ERROR_TIMEOUT" = "連線郵件伺服器超時，請檢查網路。";
+"KINDLE_ERROR_CONNECTION" = "無法連線郵件伺服器：%@";
+"KINDLE_ERROR_TLS" = "加密連線失敗：%@";
+"KINDLE_ERROR_INSECURE" = "伺服器不支援加密連線，為保護密碼已停止發送。";
+"KINDLE_ERROR_TOO_LARGE" = "郵件超過伺服器允許的大小，請調小「單封郵件上限」。";
+"KINDLE_ERROR_REJECTED" = "郵件伺服器拒絕（%1$ld）：%2$@";
+"KINDLE_ERROR_PROTOCOL" = "郵件伺服器返回了無法識別的響應：%@";
+"KINDLE_ERROR_NO_PAGES" = "已下載的章節裡沒有可用的頁面。";
+"KINDLE_ERROR_NOT_DOWNLOADED" = "找不到這些章節的下載內容，可能已被刪除。";
+"KINDLE_ERROR_INTERRUPTED" = "應用退出時任務被中斷，可以重試。";
+
+/* Exported books */
+"KINDLE_QUEUED_EXPORT_ONLY" = "已加入佇列：%1$@（%2$ld 章）。尚未設定郵件傳送，完成後將匯出為 EPUB 檔案。";
+"KINDLE_EXPORTED" = "已匯出：%@。超出郵件上限，請在「發送任務」中儲存到檔案後手動匯入。";
+"KINDLE_EXPORTED_TITLE" = "電子書已匯出";
+"KINDLE_EXPORTED_BODY" = "%@ 超出郵件上限，已匯出為 EPUB 檔案。打開「發送任務」儲存到檔案後手動匯入 Kindle。";
+"KINDLE_EXPORT_FILE_MISSING" = "匯出的檔案已不存在，請重新發送。";
+"KINDLE_STATUS_EXPORTED" = "已匯出（超出郵件上限，請手動匯入）";
+"KINDLE_STATUS_EXPORTED_MIXED" = "已發送 %1$ld 冊，匯出 %2$ld 冊（請手動匯入）";
+"KINDLE_PART_EXPORTED_TOO_LARGE" = "超出郵件上限，未透過郵件發送。請儲存到檔案後手動匯入。";
+"KINDLE_PART_EXPORTED_NO_MAIL" = "尚未設定郵件傳送，已匯出為檔案。請儲存到檔案後手動匯入。";
+"KINDLE_SAVE_TO_FILES" = "儲存到檔案";
+"KINDLE_MANUAL_IMPORT_HINT" = "超出郵件上限的電子書不會拆分，而是匯出為完整的 EPUB。點「儲存到檔案」存到「檔案」App 或 iCloud 雲碟，再用亞馬遜 Send to Kindle 網頁或電腦應用程式上傳到 Kindle。匯出檔案保留 7 天，刪除任務時一併刪除。";

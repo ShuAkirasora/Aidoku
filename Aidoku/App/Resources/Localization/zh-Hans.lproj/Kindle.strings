@@ -1,0 +1,144 @@
+/* LOCAL PATCH: kindle — Send to Kindle */
+
+/* Actions */
+"KINDLE_SEND" = "发送到 Kindle";
+"KINDLE_SEND_ALL_DOWNLOADED" = "发送已下载章节到 Kindle";
+"KINDLE_QUEUED" = "已加入 Kindle 发送队列：%1$@（%2$ld 章）";
+"KINDLE_QUEUED_SERIES" = "已将 %ld 部作品加入 Kindle 发送队列";
+"KINDLE_NOTHING_DOWNLOADED" = "没有已下载的章节。请先下载，再发送到 Kindle。";
+"KINDLE_NOT_CONFIGURED" = "Kindle 发送尚未设置";
+"KINDLE_NOT_CONFIGURED_HINT" = "请到「设置 → Kindle」填写 Kindle 邮箱和发件邮箱。";
+"KINDLE_SENT" = "已发送到 Kindle：%@";
+"KINDLE_FAILED" = "发送到 Kindle 失败：%@";
+"KINDLE_SENT_TITLE" = "已发送到 Kindle";
+"KINDLE_FAILED_TITLE" = "发送到 Kindle 失败";
+"KINDLE_SENDING_TITLE" = "正在发送到 Kindle";
+
+/* Jobs */
+"KINDLE_JOBS" = "发送任务";
+"KINDLE_NO_JOBS" = "暂无发送任务。在作品详情、章节长按菜单或书架长按菜单中选择「发送到 Kindle」。";
+"KINDLE_ACTIVE_COUNT" = "%ld 个进行中";
+"KINDLE_CLEAR_FINISHED" = "清除已结束";
+"KINDLE_CANCEL" = "取消";
+"KINDLE_RETRY" = "重试";
+"KINDLE_DELETE" = "删除";
+"KINDLE_RESEND_AS_COMIC" = "按漫画重新发送";
+"KINDLE_RESEND_AS_NOVEL" = "按小说重新发送";
+"KINDLE_CHAPTER_COUNT" = "%ld 章";
+"KINDLE_KIND_COMIC" = "漫画";
+"KINDLE_KIND_NOVEL" = "小说";
+"KINDLE_SKIPPED" = "%ld 章未找到下载内容，已跳过";
+"KINDLE_STATUS_QUEUED" = "等待中";
+"KINDLE_STATUS_PREPARING" = "读取章节";
+"KINDLE_STATUS_BUILDING" = "生成电子书";
+"KINDLE_STATUS_SENDING" = "发送中";
+"KINDLE_STATUS_SENDING_PART" = "发送中（第 %1$ld/%2$ld 册）";
+"KINDLE_STATUS_WAITING_RETRY" = "稍后重试";
+"KINDLE_STATUS_COMPLETED" = "已发送 %ld 册";
+"KINDLE_STATUS_FAILED" = "失败";
+"KINDLE_STATUS_CANCELLED" = "已取消";
+
+/* Book titles */
+"KINDLE_RANGE" = "第%1$@–%2$@%3$@";
+"KINDLE_RANGE_SINGLE" = "第%1$@%2$@";
+"KINDLE_UNIT_COMIC" = "话";
+"KINDLE_UNIT_NOVEL" = "章";
+"KINDLE_VOLUME_X" = "第%@卷";
+"KINDLE_VOLUME_RANGE" = "第%1$@–%2$@卷";
+"KINDLE_CONTINUED" = "（续）";
+
+/* Settings */
+"KINDLE_ADDRESS" = "Kindle 邮箱";
+"KINDLE_ADDRESS_PLACEHOLDER" = "name@kindle.com";
+"KINDLE_ADDRESS_FOOTER" = "在亚马逊「管理内容和设备 → 偏好设置 → 个人文档设置」中可以找到这个地址。";
+"KINDLE_DEVICE" = "设备";
+"KINDLE_ACCOUNT" = "发件邮箱";
+"KINDLE_ACCOUNT_FOOTER" = "Gmail 需开启两步验证并使用「应用专用密码」，不能用登录密码。密码只保存在本机钥匙串中。发件地址留空时使用用户名。不设置发件邮箱时，电子书一律导出为文件。";
+"KINDLE_SMTP_SERVICE" = "邮件服务";
+"KINDLE_SMTP_CUSTOM" = "自定义";
+"KINDLE_SMTP_HOST" = "SMTP 服务器";
+"KINDLE_SMTP_PORT" = "端口";
+"KINDLE_SMTP_SECURITY" = "加密";
+"KINDLE_SMTP_USERNAME" = "用户名（邮箱地址）";
+"KINDLE_SMTP_PASSWORD" = "应用专用密码";
+"KINDLE_PASSWORD_SAVED" = "密码已保存";
+"KINDLE_FROM_ADDRESS_PLACEHOLDER" = "发件地址（可选）";
+"KINDLE_TEST_CONNECTION" = "测试连接";
+"KINDLE_TEST_MAIL" = "发送测试邮件给自己";
+"KINDLE_TESTING" = "正在测试…";
+"KINDLE_TEST_OK" = "连接和登录成功";
+"KINDLE_TEST_MAIL_SENT" = "测试邮件已发送到 %@";
+"KINDLE_TEST_FOOTER" = "测试邮件发给发件邮箱自己，不会发到 Kindle。";
+"KINDLE_TEST_MAIL_SUBJECT" = "Aidoku Kindle 发送测试";
+"KINDLE_TEST_MAIL_BODY" = "这是一封来自 Aidoku 的测试邮件。能收到它，说明发件设置正确。\n\n别忘了在亚马逊「个人文档设置」里把这个发件地址加入「已认可的发件人电子邮箱列表」。";
+"KINDLE_COMICS" = "漫画";
+"KINDLE_COMICS_FOOTER" = "页面会自动去白边、按屏幕等比缩放，上下保留安全留白；比屏幕小的图片不放大，由 Kindle 显示时铺满；黑白页转为灰度以减小体积。漫画打包为一本完整的电子书。";
+"KINDLE_READING_DIRECTION" = "翻页方向";
+"KINDLE_DIRECTION_AUTO" = "跟随阅读模式";
+"KINDLE_DIRECTION_RTL" = "从右到左";
+"KINDLE_DIRECTION_LTR" = "从左到右";
+"KINDLE_COLOR_MODE" = "颜色";
+"KINDLE_COLOR_AUTO" = "逐页自动判断";
+"KINDLE_COLOR_GRAY" = "全部灰度";
+"KINDLE_COLOR_COLOR" = "全部彩色";
+"KINDLE_COLOR_QUALITY" = "彩色页质量：%ld%%";
+"KINDLE_CROP_BORDERS" = "自动去白边";
+"KINDLE_WIDE_PAGES" = "跨页";
+"KINDLE_WIDE_SPLIT" = "拆成两页";
+"KINDLE_WIDE_ROTATE" = "旋转";
+"KINDLE_WIDE_KEEP" = "保持原样";
+"KINDLE_NOVELS" = "小说";
+"KINDLE_NOVELS_FOOTER" = "小说生成可重排的 EPUB，字体、字号和行距由 Kindle 决定。竖排为实验功能。";
+"KINDLE_WRITING_MODE" = "排版方向";
+"KINDLE_WRITING_HORIZONTAL" = "横排";
+"KINDLE_WRITING_VERTICAL" = "竖排（实验）";
+"KINDLE_PARAGRAPH_STYLE" = "段落";
+"KINDLE_PARAGRAPH_INDENT" = "首行缩进两字";
+"KINDLE_PARAGRAPH_SPACED" = "段间空行";
+"KINDLE_DEDUPE_TITLE" = "去掉正文里重复的章节标题";
+"KINDLE_PUNCTUATION_FIX" = "修正中文标点";
+"KINDLE_INFO_PAGE" = "书籍信息页";
+"KINDLE_TOC_PAGE" = "目录页";
+"KINDLE_FETCH_IMAGES" = "下载正文中的网络插图";
+"KINDLE_SPLIT_VOLUMES" = "按源分卷，一卷一本";
+"KINDLE_MAX_CHAPTERS" = "每本最多章数";
+"KINDLE_UNLIMITED" = "不限";
+"KINDLE_GENERAL" = "通用";
+"KINDLE_GENERAL_FOOTER" = "不超过上限的电子书通过邮件发送到 Kindle；超过上限的不再拆分，而是导出为完整的 EPUB 文件，可在「发送任务」中保存到文件后手动导入。Gmail 上限为 25 MB（按编码后计算）。";
+"KINDLE_CONTENT_TYPE" = "内容类型";
+"KINDLE_CONTENT_AUTO" = "自动识别";
+"KINDLE_MAX_MAIL_SIZE" = "单封邮件上限";
+"KINDLE_NOTIFY" = "完成后通知";
+"KINDLE_HELP_TITLE" = "首次使用";
+"KINDLE_HELP" = "1. 发件邮箱用 Gmail 时，先在 Google 账号中开启两步验证，再生成应用专用密码填在上面。\n2. 在亚马逊「管理内容和设备 → 偏好设置 → 个人文档设置」中，把发件地址加入已认可的发件人列表。\n3. 填写 Kindle 邮箱，点「测试连接」。\n4. 章节下载后，在作品详情或书架长按菜单中选择「发送到 Kindle」。发送在后台进行，可在「发送任务」中查看。\n5. 超过邮件上限的电子书会导出为完整的 EPUB 文件，在「发送任务」中点「保存到文件」，再通过亚马逊 Send to Kindle 网页或电脑应用上传。";
+
+/* Errors */
+"KINDLE_ERROR_NO_KINDLE_ADDRESS" = "还没有填写 Kindle 邮箱。";
+"KINDLE_ERROR_NO_ACCOUNT" = "还没有填写发件邮箱。";
+"KINDLE_ERROR_NO_PASSWORD" = "还没有填写发件邮箱的应用专用密码。";
+"KINDLE_ERROR_INVALID_ADDRESS" = "邮箱地址格式不正确：%@";
+"KINDLE_ERROR_AUTH" = "登录失败。请确认用户名正确，并使用应用专用密码（不是邮箱登录密码）。";
+"KINDLE_ERROR_AUTH_UNSUPPORTED" = "邮件服务器不支持密码登录。";
+"KINDLE_ERROR_TIMEOUT" = "连接邮件服务器超时，请检查网络。";
+"KINDLE_ERROR_CONNECTION" = "无法连接邮件服务器：%@";
+"KINDLE_ERROR_TLS" = "加密连接失败：%@";
+"KINDLE_ERROR_INSECURE" = "服务器不支持加密连接，为保护密码已停止发送。";
+"KINDLE_ERROR_TOO_LARGE" = "邮件超过服务器允许的大小，请调小「单封邮件上限」。";
+"KINDLE_ERROR_REJECTED" = "邮件服务器拒绝（%1$ld）：%2$@";
+"KINDLE_ERROR_PROTOCOL" = "邮件服务器返回了无法识别的响应：%@";
+"KINDLE_ERROR_NO_PAGES" = "已下载的章节里没有可用的页面。";
+"KINDLE_ERROR_NOT_DOWNLOADED" = "找不到这些章节的下载内容，可能已被删除。";
+"KINDLE_ERROR_INTERRUPTED" = "应用退出时任务被中断，可以重试。";
+
+/* Exported books */
+"KINDLE_QUEUED_EXPORT_ONLY" = "已加入队列：%1$@（%2$ld 章）。尚未设置邮件发送，完成后将导出为 EPUB 文件。";
+"KINDLE_EXPORTED" = "已导出：%@。超出邮件上限，请在「发送任务」中保存到文件后手动导入。";
+"KINDLE_EXPORTED_TITLE" = "电子书已导出";
+"KINDLE_EXPORTED_BODY" = "%@ 超出邮件上限，已导出为 EPUB 文件。打开「发送任务」保存到文件后手动导入 Kindle。";
+"KINDLE_EXPORT_FILE_MISSING" = "导出的文件已不存在，请重新发送。";
+"KINDLE_STATUS_EXPORTED" = "已导出（超出邮件上限，请手动导入）";
+"KINDLE_STATUS_EXPORTED_MIXED" = "已发送 %1$ld 册，导出 %2$ld 册（请手动导入）";
+"KINDLE_PART_EXPORTED_TOO_LARGE" = "超出邮件上限，未通过邮件发送。请保存到文件后手动导入。";
+"KINDLE_PART_EXPORTED_NO_MAIL" = "尚未设置邮件发送，已导出为文件。请保存到文件后手动导入。";
+"KINDLE_SAVE_TO_FILES" = "保存到文件";
+"KINDLE_MANUAL_IMPORT_HINT" = "超出邮件上限的电子书不会拆分，而是导出为完整的 EPUB。点「保存到文件」存到「文件」App 或 iCloud 云盘，再用亚马逊 Send to Kindle 网页或电脑应用上传到 Kindle。导出文件保留 7 天，删除任务时一并删除。";

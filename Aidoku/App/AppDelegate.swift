@@ -200,6 +200,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         MangaManager.shared.register()
 
         ReaderTemporaryPageStore.removeAllSessions()
+        KindleExportCenter.shared.start() // LOCAL PATCH: kindle
 
         Task {
             await SourceManager.shared.start()

@@ -458,6 +458,17 @@ extension MangaView {
             }
         }
 
+        // LOCAL PATCH: kindle
+        if downloadStatus == .finished && !viewModel.manga.isLocal() {
+            Section {
+                Button {
+                    KindleExportCenter.shared.send(manga: viewModel.manga, chapters: [chapter])
+                } label: {
+                    Label(KindleL10n.string("KINDLE_SEND"), systemImage: "paperplane")
+                }
+            }
+        }
+
         Section {
             if viewModel.readingHistory[chapter.key]?.page != nil {
                 Button {
@@ -658,6 +669,10 @@ extension MangaView {
             ToolbarSpacer(.flexible, placement: .bottomBar)
 
             if !viewModel.manga.isLocal() {
+                // LOCAL PATCH: kindle
+                ToolbarItem(placement: .bottomBar) {
+                    toolbarKindleButton
+                }
                 ToolbarItem(placement: .bottomBar) {
                     toolbarDownloadButton
                 }
@@ -670,6 +685,13 @@ extension MangaView {
             toolbarMarkMenu
 
             Spacer()
+
+            // LOCAL PATCH: kindle
+            if !viewModel.manga.isLocal() {
+                toolbarKindleButton
+
+                Spacer()
+            }
 
             toolbarDownloadButton
         }
@@ -887,6 +909,7 @@ private struct RightNavbarButton: View, Equatable {
     private let canDownload: Bool
     private let isEditing: Bool
     private let refresh: () async -> Void
+    private let kindleManga: AidokuRunner.Manga? // LOCAL PATCH: kindle
 
     let markAllRead: () -> Void
     let markAllUnread: () -> Void
@@ -920,6 +943,10 @@ private struct RightNavbarButton: View, Equatable {
             && !viewModel.manga.isLocal()
             && !(viewModel.manga.chapters?.isEmpty ?? true)
         self.refresh = refreshController.refresh
+        // LOCAL PATCH: kindle
+        self.kindleManga = !viewModel.manga.isLocal() && viewModel.downloadStatus.contains(where: { $0.value == .finished })
+            ? viewModel.manga
+            : nil
 
         self.markAllRead = markAllRead
         self.markAllUnread = markAllUnread
@@ -1012,6 +1039,17 @@ private struct RightNavbarButton: View, Equatable {
                     }
                 }
 
+                // LOCAL PATCH: kindle
+                if let kindleManga {
+                    Section {
+                        Button {
+                            KindleExportCenter.shared.sendAllDownloaded(manga: [kindleManga])
+                        } label: {
+                            Label(KindleL10n.string("KINDLE_SEND_ALL_DOWNLOADED"), systemImage: "paperplane")
+                        }
+                    }
+                }
+
                 if hasDownloads {
                     Section {
                         Button(role: .destructive) {
@@ -1044,6 +1082,7 @@ private struct RightNavbarButton: View, Equatable {
             && lhs.hasDownloads == rhs.hasDownloads
             && lhs.canDownload == rhs.canDownload
             && lhs.isEditing == rhs.isEditing
+            && lhs.kindleManga?.key == rhs.kindleManga?.key // LOCAL PATCH: kindle
     }
 }
 
@@ -1060,5 +1099,23 @@ private class RefreshController: ObservableObject {
         list.setContentOffset(CGPoint(x: 0, y: -list.safeAreaInsets.top - refreshControl.frame.height), animated: true)
         refreshControl.beginRefreshing()
         refreshControl.sendActions(for: .valueChanged)
+    }
+}
+
+// MARK: - LOCAL PATCH: kindle
+extension MangaView {
+    /// Sends the selected chapters that are downloaded.
+    var toolbarKindleButton: some View {
+        let downloaded = selectedChapters.filter { viewModel.downloadStatus[$0] == .finished }
+        return Button {
+            let chapters = viewModel.chapters(forKeys: downloaded)
+            KindleExportCenter.shared.send(manga: viewModel.manga, chapters: chapters)
+            withAnimation {
+                editMode = .inactive
+            }
+        } label: {
+            Label(KindleL10n.string("KINDLE_SEND"), systemImage: "paperplane")
+        }
+        .disabled(downloaded.isEmpty)
     }
 }

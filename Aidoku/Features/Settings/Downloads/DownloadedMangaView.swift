@@ -56,6 +56,17 @@ struct DownloadedMangaView: View {
                         }
                     }
 
+                    // LOCAL PATCH: kindle
+                    if viewModel.chapters.contains(where: { !$0.failed }) {
+                        Section {
+                            Button {
+                                KindleExportCenter.shared.sendAllDownloaded(manga: [viewModel.manga.toManga()])
+                            } label: {
+                                Label(KindleL10n.string("KINDLE_SEND_ALL_DOWNLOADED"), systemImage: "paperplane")
+                            }
+                        }
+                    }
+
                     if !viewModel.chapters.isEmpty {
                         Section {
                             Button(role: .destructive, action: viewModel.confirmDeleteAll) {
@@ -121,6 +132,12 @@ struct DownloadedMangaView: View {
                                 showShareSheet(chapter: chapter)
                             } label: {
                                 Label(NSLocalizedString("SHARE"), systemImage: "square.and.arrow.up")
+                            }
+                            // LOCAL PATCH: kindle
+                            Button {
+                                KindleExportCenter.shared.send(manga: viewModel.manga.toManga(), chapters: [chapter.toChapter()])
+                            } label: {
+                                Label(KindleL10n.string("KINDLE_SEND"), systemImage: "paperplane")
                             }
                         }
                     }
