@@ -19,7 +19,6 @@ This is a personal fork of [Aidoku/Aidoku](https://github.com/Aidoku/Aidoku) wit
 
 - `main`: Tracks upstream `Aidoku/Aidoku`.
 - `local/patches` *(default)*: Active daily-driver patches on top of upstream releases (iCloud source sync + Send to Kindle as EPUB).
-- `local/kindle-export`: Feature branch for Kindle EPUB export development (merged into `local/patches`).
 
 ## Building
 
