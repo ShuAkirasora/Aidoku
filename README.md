@@ -1,3 +1,24 @@
+# Aidoku (Personal Fork)
+
+This is a personal fork of [Aidoku/Aidoku](https://github.com/Aidoku/Aidoku). It is **not** an official Aidoku build and remains licensed under [GPLv3](LICENSE) (translations under [Apache 2.0](https://spdx.org/licenses/Apache-2.0.html)).
+
+## Additions in This Fork (`local/patches`)
+
+- **iCloud Source Sync**: Syncs source lists and installed sources across devices via iCloud Key-Value Storage (KVS).
+- **Bug Fix**: Fixes a deadlock in `SourceSyncManager.register`.
+
+## Branches
+
+- `main`: Tracks upstream `Aidoku/Aidoku`.
+- `local/patches` *(default)*: Active daily-driver patches rebased onto upstream releases.
+- `local/kindle-export` *(archived / experimental)*: Standalone EPUB packaging and built-in SMTP Send-to-Kindle feature, kept for future reference and not part of the main development line.
+
+## Building
+
+This fork does not distribute prebuilt IPAs. To build and install on your own devices, clone `local/patches`, configure your own Apple Developer signing certificate, Bundle ID, and provisioning profile in Xcode, and build the `Aidoku` scheme.
+
+---
+
 # Aidoku
 
 A free and open source manga reading application for iOS, iPadOS, and macOS.
